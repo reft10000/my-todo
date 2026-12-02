@@ -17,8 +17,8 @@ import (
 
 type mockTodoUsecase struct{}
 
-func (m *mockTodoUsecase) Create(ctx context.Context, title string) (*domain.Todo, error) {
-	return domain.NewTodo(title)
+func (m *mockTodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
+	return domain.NewTodo(title, description)
 }
 
 func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
@@ -65,7 +65,7 @@ func TestRouter(t *testing.T) {
 		{"GET", "/todos?page=1&limit=20", "", "", 200, ""},
 		{"GET", "/todos/0195f3a0-0000-7000-8000-000000000000", "", "", 200, ""},
 		{"GET", "/todos/abc", "", "", 400, `{"error":"bad request"}`},
-		{"PATCH", "/todos/0195f3a0-0000-7000-8000-000000000000", `{"status":"done"}`, "application/json", 200, `{"id":"0195f3a0-0000-7000-8000-000000000000","title":"test todo","status":"done"}`},
+		{"PATCH", "/todos/0195f3a0-0000-7000-8000-000000000000", `{"status":"done"}`, "application/json", 200, `{"id":"0195f3a0-0000-7000-8000-000000000000","title":"test todo","description":"","status":"done"}`},
 		{"PATCH", "/todos/abc", `{"status":"done"}`, "application/json", 400, `{"error":"bad request"}`},
 		{"DELETE", "/todos/0195f3a0-0000-7000-8000-000000000000", "", "", 204, ""},
 		{"DELETE", "/todos/abc", "", "", 400, `{"error":"bad request"}`},

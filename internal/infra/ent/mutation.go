@@ -35,6 +35,7 @@ type TodoMutation struct {
 	typ           string
 	id            *uuid.UUID
 	title         *string
+	description   *string
 	status        *todo.Status
 	created_at    *time.Time
 	clearedFields map[string]struct{}
@@ -183,6 +184,42 @@ func (m *TodoMutation) ResetTitle() {
 	m.title = nil
 }
 
+// SetDescription sets the "description" field.
+func (m *TodoMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *TodoMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the Todo entity.
+// If the Todo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TodoMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *TodoMutation) ResetDescription() {
+	m.description = nil
+}
+
 // SetStatus sets the "status" field.
 func (m *TodoMutation) SetStatus(t todo.Status) {
 	m.status = &t
@@ -289,9 +326,12 @@ func (m *TodoMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TodoMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m.title != nil {
 		fields = append(fields, todo.FieldTitle)
+	}
+	if m.description != nil {
+		fields = append(fields, todo.FieldDescription)
 	}
 	if m.status != nil {
 		fields = append(fields, todo.FieldStatus)
@@ -309,6 +349,8 @@ func (m *TodoMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case todo.FieldTitle:
 		return m.Title()
+	case todo.FieldDescription:
+		return m.Description()
 	case todo.FieldStatus:
 		return m.Status()
 	case todo.FieldCreatedAt:
@@ -324,6 +366,8 @@ func (m *TodoMutation) OldField(ctx context.Context, name string) (ent.Value, er
 	switch name {
 	case todo.FieldTitle:
 		return m.OldTitle(ctx)
+	case todo.FieldDescription:
+		return m.OldDescription(ctx)
 	case todo.FieldStatus:
 		return m.OldStatus(ctx)
 	case todo.FieldCreatedAt:
@@ -343,6 +387,13 @@ func (m *TodoMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTitle(v)
+		return nil
+	case todo.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
 		return nil
 	case todo.FieldStatus:
 		v, ok := value.(todo.Status)
@@ -409,6 +460,9 @@ func (m *TodoMutation) ResetField(name string) error {
 	switch name {
 	case todo.FieldTitle:
 		m.ResetTitle()
+		return nil
+	case todo.FieldDescription:
+		m.ResetDescription()
 		return nil
 	case todo.FieldStatus:
 		m.ResetStatus()

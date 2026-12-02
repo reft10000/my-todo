@@ -25,6 +25,7 @@ func (r *TodoRepository) Create(ctx context.Context, todo *domain.Todo) error {
 		Create().
 		SetID(todo.ID).
 		SetTitle(todo.Title).
+		SetDescription(todo.Description).
 		SetStatus(ent_todo.Status(todo.Status)).
 		SetCreatedAt(todo.CreatedAt).
 		Save(ctx)
@@ -54,12 +55,7 @@ func (r *TodoRepository) List(ctx context.Context, params domain.ListParams) (do
 
 	items := make([]domain.Todo, len(todos))
 	for i, t := range todos {
-		items[i] = domain.Todo{
-			ID:        t.ID,
-			Title:     t.Title,
-			Status:    domain.Status(t.Status),
-			CreatedAt: t.CreatedAt,
-		}
+		items[i] = toDomainTodo(t)
 	}
 
 	return domain.ListResult[domain.Todo]{
@@ -79,18 +75,15 @@ func (r *TodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.To
 		}
 		return nil, fmt.Errorf("failed to find todo: %w", err)
 	}
-	return &domain.Todo{
-		ID:        t.ID,
-		Title:     t.Title,
-		Status:    domain.Status(t.Status),
-		CreatedAt: t.CreatedAt,
-	}, nil
+	todo := toDomainTodo(t)
+	return &todo, nil
 }
 
 func (r *TodoRepository) Update(ctx context.Context, todo *domain.Todo) error {
 	_, err := r.client.Todo.
 		UpdateOneID(todo.ID).
 		SetTitle(todo.Title).
+		SetDescription(todo.Description).
 		SetStatus(ent_todo.Status(todo.Status)).
 		Save(ctx)
 	if err != nil {
@@ -110,4 +103,14 @@ func (r *TodoRepository) Delete(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("failed to delete todo: %w", err)
 	}
 	return nil
+}
+
+func toDomainTodo(t *ent.Todo) domain.Todo {
+	return domain.Todo{
+		ID:          t.ID,
+		Title:       t.Title,
+		Description: t.Description,
+		Status:      domain.Status(t.Status),
+		CreatedAt:   t.CreatedAt,
+	}
 }

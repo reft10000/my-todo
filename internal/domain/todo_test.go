@@ -8,11 +8,37 @@ import (
 )
 
 func TestNewTodo(t *testing.T) {
-	todo, err := NewTodo("買い物")
+	todo, err := NewTodo("買い物", "牛乳と卵")
 	assert.NoError(t, err)
 	assert.NotEmpty(t, todo.ID)
 	assert.Equal(t, "買い物", todo.Title)
+	assert.Equal(t, "牛乳と卵", todo.Description)
 	assert.Equal(t, StatusPending, todo.Status)
+}
+
+func TestNewTodo_Description(t *testing.T) {
+	tests := []struct {
+		name        string
+		description string
+		wantErr     error
+	}{
+		{"空文字", "", nil},
+		{"1000文字", strings.Repeat("あ", 1000), nil},
+		{"1001文字", strings.Repeat("あ", 1001), ErrInvalidDescription},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", tt.description)
+			if tt.wantErr != nil {
+				assert.Nil(t, todo)
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.description, todo.Description)
+		})
+	}
 }
 
 func TestNewTodo_InvalidTitle(t *testing.T) {
@@ -26,7 +52,7 @@ func TestNewTodo_InvalidTitle(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo(tt.title)
+			todo, err := NewTodo(tt.title, "")
 			assert.Nil(t, todo)
 			assert.ErrorIs(t, err, ErrInvalidTitle)
 		})
@@ -68,7 +94,7 @@ func TestTodo_ChangeTitle(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物")
+			todo, err := NewTodo("買い物", "")
 			assert.NoError(t, err)
 
 			err = todo.ChangeTitle(tt.title)
@@ -78,6 +104,34 @@ func TestTodo_ChangeTitle(t *testing.T) {
 				assert.NoError(t, err)
 			}
 			assert.Equal(t, tt.wantTitle, todo.Title)
+		})
+	}
+}
+
+func TestTodo_ChangeDescription(t *testing.T) {
+	tests := []struct {
+		name            string
+		description     string
+		wantErr         error
+		wantDescription string
+	}{
+		{"正常系", "牛乳と卵", nil, "牛乳と卵"},
+		{"空文字", "", nil, ""},
+		{"1001文字", strings.Repeat("あ", 1001), ErrInvalidDescription, "メモ"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", "メモ")
+			assert.NoError(t, err)
+
+			err = todo.ChangeDescription(tt.description)
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+			} else {
+				assert.NoError(t, err)
+			}
+			assert.Equal(t, tt.wantDescription, todo.Description)
 		})
 	}
 }
@@ -98,7 +152,7 @@ func TestTodo_ChangeStatus(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物")
+			todo, err := NewTodo("買い物", "")
 			assert.NoError(t, err)
 
 			err = todo.ChangeStatus(tt.status)

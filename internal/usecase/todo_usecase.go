@@ -18,8 +18,8 @@ func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
 	return &TodoUsecase{repo: repo}
 }
 
-func (u *TodoUsecase) Create(ctx context.Context, title string) (*domain.Todo, error) {
-	todo, err := domain.NewTodo(title)
+func (u *TodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
+	todo, err := domain.NewTodo(title, description)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}
@@ -59,12 +59,13 @@ func (u *TodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, erro
 }
 
 type UpdateInput struct {
-	Title  *string
-	Status *string
+	Title       *string
+	Description *string
+	Status      *string
 }
 
 func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
-	if input.Title == nil && input.Status == nil {
+	if input.Title == nil && input.Description == nil && input.Status == nil {
 		return nil, ErrNoUpdateFields
 	}
 
@@ -75,6 +76,11 @@ func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInpu
 
 	if input.Title != nil {
 		if err := todo.ChangeTitle(*input.Title); err != nil {
+			return nil, err
+		}
+	}
+	if input.Description != nil {
+		if err := todo.ChangeDescription(*input.Description); err != nil {
 			return nil, err
 		}
 	}

@@ -18,8 +18,12 @@ func init() {
 	todoDescTitle := todoFields[1].Descriptor()
 	// todo.TitleValidator is a validator for the "title" field. It is called by the builders before save.
 	todo.TitleValidator = todoDescTitle.Validators[0].(func(string) error)
+	// todoDescDescription is the schema descriptor for description field.
+	todoDescDescription := todoFields[2].Descriptor()
+	// todo.DefaultDescription holds the default value on creation for the description field.
+	todo.DefaultDescription = todoDescDescription.Default.(string)
 	// todoDescCreatedAt is the schema descriptor for created_at field.
-	todoDescCreatedAt := todoFields[3].Descriptor()
+	todoDescCreatedAt := todoFields[4].Descriptor()
 	// todo.DefaultCreatedAt holds the default value on creation for the created_at field.
 	todo.DefaultCreatedAt = todoDescCreatedAt.Default.(func() time.Time)
 }

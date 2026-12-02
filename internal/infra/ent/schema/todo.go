@@ -20,6 +20,8 @@ func (Todo) Fields() []ent.Field {
 			Unique(),
 		field.String("title").
 			NotEmpty(),
+		field.Text("description").
+			Default(""),
 		field.Enum("status").
 			Values("pending", "in_progress", "done").
 			Default("pending"),

@@ -3,6 +3,7 @@ package usecase_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"my-todo/internal/domain"
@@ -41,33 +42,44 @@ func (m *mockTodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domai
 }
 
 func TestTodoUsecase_Create(t *testing.T) {
+	errDB := errors.New("db error")
+
 	tests := []struct {
-		name    string
-		title   string
-		repoErr error
-		wantErr bool
+		name        string
+		title       string
+		description string
+		repoErr     error
+		wantErr     error
+		wantCreate  bool
 	}{
-		{"正常系", "買い物", nil, false},
-		{"タイトル空", "", nil, true},
-		{"DB error", "買い物", errors.New("db error"), true},
+		{"正常系", "買い物", "牛乳と卵", nil, nil, true},
+		{"タイトル空", "", "", nil, domain.ErrInvalidTitle, false},
+		{"description長すぎ", "買い物", strings.Repeat("あ", 1001), nil, domain.ErrInvalidDescription, false},
+		{"DB error", "買い物", "", errDB, errDB, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			var created *domain.Todo
 			repo := &mockTodoRepository{
 				CreateFunc: func(ctx context.Context, todo *domain.Todo) error {
+					created = todo
 					return tt.repoErr
 				},
 			}
 			uc := usecase.NewTodoUsecase(repo)
-			todo, err := uc.Create(context.Background(), tt.title)
-			if tt.wantErr {
-				assert.Error(t, err)
+			todo, err := uc.Create(context.Background(), tt.title, tt.description)
+
+			assert.Equal(t, tt.wantCreate, created != nil)
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
 				assert.Nil(t, todo)
-			} else {
-				assert.NoError(t, err)
-				assert.NotNil(t, todo)
+				return
 			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.title, created.Title)
+			assert.Equal(t, tt.description, created.Description)
+			assert.Equal(t, created, todo)
 		})
 	}
 }
@@ -176,6 +188,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 		wantErr    error
 		wantUpdate bool
 		wantTitle  string
+		wantDesc   string
 		wantStatus domain.Status
 	}{
 		{
@@ -183,6 +196,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			input:      usecase.UpdateInput{Title: ptr("掃除")},
 			wantUpdate: true,
 			wantTitle:  "掃除",
+			wantDesc:   "メモ",
 			wantStatus: domain.StatusPending,
 		},
 		{
@@ -190,6 +204,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			input:      usecase.UpdateInput{Status: ptr("done")},
 			wantUpdate: true,
 			wantTitle:  "買い物",
+			wantDesc:   "メモ",
 			wantStatus: domain.StatusDone,
 		},
 		{
@@ -197,10 +212,27 @@ func TestTodoUsecase_Update(t *testing.T) {
 			input:      usecase.UpdateInput{Title: ptr("掃除"), Status: ptr("in_progress")},
 			wantUpdate: true,
 			wantTitle:  "掃除",
+			wantDesc:   "メモ",
 			wantStatus: domain.StatusInProgress,
 		},
 		{
-			name:    "どちらも未指定",
+			name:       "descriptionのみ",
+			input:      usecase.UpdateInput{Description: ptr("牛乳と卵")},
+			wantUpdate: true,
+			wantTitle:  "買い物",
+			wantDesc:   "牛乳と卵",
+			wantStatus: domain.StatusPending,
+		},
+		{
+			name:       "descriptionを空にする",
+			input:      usecase.UpdateInput{Description: ptr("")},
+			wantUpdate: true,
+			wantTitle:  "買い物",
+			wantDesc:   "",
+			wantStatus: domain.StatusPending,
+		},
+		{
+			name:    "すべて未指定",
 			input:   usecase.UpdateInput{},
 			wantErr: usecase.ErrNoUpdateFields,
 		},
@@ -213,6 +245,11 @@ func TestTodoUsecase_Update(t *testing.T) {
 			name:    "ステータス不正",
 			input:   usecase.UpdateInput{Status: ptr("foo")},
 			wantErr: domain.ErrInvalidStatus,
+		},
+		{
+			name:    "description不正",
+			input:   usecase.UpdateInput{Description: ptr(strings.Repeat("あ", 1001))},
+			wantErr: domain.ErrInvalidDescription,
 		},
 		{
 			name:    "not found",
@@ -238,7 +275,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 					if tt.findErr != nil {
 						return nil, tt.findErr
 					}
-					return &domain.Todo{ID: id, Title: "買い物", Status: domain.StatusPending}, nil
+					return &domain.Todo{ID: id, Title: "買い物", Description: "メモ", Status: domain.StatusPending}, nil
 				},
 				UpdateFunc: func(ctx context.Context, todo *domain.Todo) error {
 					updateCalled = true
@@ -258,6 +295,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, id, todo.ID)
 			assert.Equal(t, tt.wantTitle, todo.Title)
+			assert.Equal(t, tt.wantDesc, todo.Description)
 			assert.Equal(t, tt.wantStatus, todo.Status)
 		})
 	}

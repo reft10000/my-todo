@@ -18,7 +18,7 @@ func TestTodoRepository_Create(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
-	todo, err := domain.NewTodo("買い物")
+	todo, err := domain.NewTodo("買い物", "")
 	assert.NoError(t, err)
 
 	err = repo.Create(ctx, todo)
@@ -32,7 +32,7 @@ func TestTodoRepository_List(t *testing.T) {
 
 	titles := []string{"買い物", "掃除", "洗濯"}
 	for _, title := range titles {
-		todo, err := domain.NewTodo(title)
+		todo, err := domain.NewTodo(title, title+"のメモ")
 		require.NoError(t, err)
 		err = repo.Create(ctx, todo)
 		require.NoError(t, err)
@@ -46,6 +46,9 @@ func TestTodoRepository_List(t *testing.T) {
 	assert.Equal(t, 2, len(result.Todos))
 	assert.Equal(t, 3, result.Total)
 	assert.True(t, result.HasNext)
+	for _, todo := range result.Todos {
+		assert.Equal(t, todo.Title+"のメモ", todo.Description)
+	}
 }
 
 func TestTodoRepository_FindByID(t *testing.T) {
@@ -53,7 +56,7 @@ func TestTodoRepository_FindByID(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
-	todo, err := domain.NewTodo("買い物")
+	todo, err := domain.NewTodo("買い物", "牛乳と卵")
 	require.NoError(t, err)
 	require.NoError(t, repo.Create(ctx, todo))
 
@@ -62,6 +65,7 @@ func TestTodoRepository_FindByID(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, todo.ID, got.ID)
 		assert.Equal(t, todo.Title, got.Title)
+		assert.Equal(t, "牛乳と卵", got.Description)
 		assert.Equal(t, todo.Status, got.Status)
 		assert.WithinDuration(t, todo.CreatedAt, got.CreatedAt, time.Second)
 	})
@@ -78,12 +82,13 @@ func TestTodoRepository_Update(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
-	todo, err := domain.NewTodo("買い物")
+	todo, err := domain.NewTodo("買い物", "メモ")
 	require.NoError(t, err)
 	require.NoError(t, repo.Create(ctx, todo))
 
 	t.Run("正常系", func(t *testing.T) {
 		require.NoError(t, todo.ChangeTitle("掃除"))
+		require.NoError(t, todo.ChangeDescription("床と窓"))
 		require.NoError(t, todo.ChangeStatus(domain.StatusDone))
 
 		err := repo.Update(ctx, todo)
@@ -92,11 +97,12 @@ func TestTodoRepository_Update(t *testing.T) {
 		got, err := repo.FindByID(ctx, todo.ID)
 		require.NoError(t, err)
 		assert.Equal(t, "掃除", got.Title)
+		assert.Equal(t, "床と窓", got.Description)
 		assert.Equal(t, domain.StatusDone, got.Status)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		notExist, err := domain.NewTodo("存在しない")
+		notExist, err := domain.NewTodo("存在しない", "")
 		require.NoError(t, err)
 
 		err = repo.Update(ctx, notExist)
@@ -109,7 +115,7 @@ func TestTodoRepository_Delete(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
-	todo, err := domain.NewTodo("買い物")
+	todo, err := domain.NewTodo("買い物", "")
 	require.NoError(t, err)
 	require.NoError(t, repo.Create(ctx, todo))
 
