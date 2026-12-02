@@ -108,6 +108,34 @@ func TestTodo_ChangeTitle(t *testing.T) {
 	}
 }
 
+func TestTodo_ChangeDescription(t *testing.T) {
+	tests := []struct {
+		name            string
+		description     string
+		wantErr         error
+		wantDescription string
+	}{
+		{"正常系", "牛乳と卵", nil, "牛乳と卵"},
+		{"空文字", "", nil, ""},
+		{"1001文字", strings.Repeat("あ", 1001), ErrInvalidDescription, "メモ"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", "メモ")
+			assert.NoError(t, err)
+
+			err = todo.ChangeDescription(tt.description)
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+			} else {
+				assert.NoError(t, err)
+			}
+			assert.Equal(t, tt.wantDescription, todo.Description)
+		})
+	}
+}
+
 func TestTodo_ChangeStatus(t *testing.T) {
 	tests := []struct {
 		name       string
