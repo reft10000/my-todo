@@ -184,6 +184,8 @@ func TestTodoUsecase_Update(t *testing.T) {
 	id := uuid.New()
 	ptr := func(s string) *string { return &s }
 	errDB := errors.New("db error")
+	current := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name       string
@@ -195,6 +197,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 		wantTitle  string
 		wantDesc   string
 		wantStatus domain.Status
+		wantDue    *time.Time
 	}{
 		{
 			name:       "タイトルのみ",
@@ -203,6 +206,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			wantTitle:  "掃除",
 			wantDesc:   "メモ",
 			wantStatus: domain.StatusPending,
+			wantDue:    &current,
 		},
 		{
 			name:       "ステータスのみ",
@@ -211,6 +215,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			wantTitle:  "買い物",
 			wantDesc:   "メモ",
 			wantStatus: domain.StatusDone,
+			wantDue:    &current,
 		},
 		{
 			name:       "両方",
@@ -219,6 +224,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			wantTitle:  "掃除",
 			wantDesc:   "メモ",
 			wantStatus: domain.StatusInProgress,
+			wantDue:    &current,
 		},
 		{
 			name:       "descriptionのみ",
@@ -227,6 +233,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			wantTitle:  "買い物",
 			wantDesc:   "牛乳と卵",
 			wantStatus: domain.StatusPending,
+			wantDue:    &current,
 		},
 		{
 			name:       "descriptionを空にする",
@@ -235,6 +242,25 @@ func TestTodoUsecase_Update(t *testing.T) {
 			wantTitle:  "買い物",
 			wantDesc:   "",
 			wantStatus: domain.StatusPending,
+			wantDue:    &current,
+		},
+		{
+			name:       "due_dateのみ",
+			input:      usecase.UpdateInput{DueDate: &next},
+			wantUpdate: true,
+			wantTitle:  "買い物",
+			wantDesc:   "メモ",
+			wantStatus: domain.StatusPending,
+			wantDue:    &next,
+		},
+		{
+			name:       "due_dateを解除する",
+			input:      usecase.UpdateInput{ClearDueDate: true},
+			wantUpdate: true,
+			wantTitle:  "買い物",
+			wantDesc:   "メモ",
+			wantStatus: domain.StatusPending,
+			wantDue:    nil,
 		},
 		{
 			name:    "すべて未指定",
@@ -280,7 +306,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 					if tt.findErr != nil {
 						return nil, tt.findErr
 					}
-					return &domain.Todo{ID: id, Title: "買い物", Description: "メモ", Status: domain.StatusPending}, nil
+					return &domain.Todo{ID: id, Title: "買い物", Description: "メモ", Status: domain.StatusPending, DueDate: &current}, nil
 				},
 				UpdateFunc: func(ctx context.Context, todo *domain.Todo) error {
 					updateCalled = true
@@ -302,6 +328,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			assert.Equal(t, tt.wantTitle, todo.Title)
 			assert.Equal(t, tt.wantDesc, todo.Description)
 			assert.Equal(t, tt.wantStatus, todo.Status)
+			assert.Equal(t, tt.wantDue, todo.DueDate)
 		})
 	}
 }
