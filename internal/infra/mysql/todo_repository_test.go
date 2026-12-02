@@ -30,9 +30,10 @@ func TestTodoRepository_List(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 	titles := []string{"買い物", "掃除", "洗濯"}
 	for _, title := range titles {
-		todo, err := domain.NewTodo(title, title+"のメモ", nil)
+		todo, err := domain.NewTodo(title, title+"のメモ", &dueDate)
 		require.NoError(t, err)
 		err = repo.Create(ctx, todo)
 		require.NoError(t, err)
@@ -48,6 +49,7 @@ func TestTodoRepository_List(t *testing.T) {
 	assert.True(t, result.HasNext)
 	for _, todo := range result.Todos {
 		assert.Equal(t, todo.Title+"のメモ", todo.Description)
+		assert.Equal(t, &dueDate, todo.DueDate)
 	}
 }
 
@@ -56,7 +58,8 @@ func TestTodoRepository_FindByID(t *testing.T) {
 	repo := mysql.NewTodoRepository(client)
 	ctx := context.Background()
 
-	todo, err := domain.NewTodo("買い物", "牛乳と卵", nil)
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	todo, err := domain.NewTodo("買い物", "牛乳と卵", &dueDate)
 	require.NoError(t, err)
 	require.NoError(t, repo.Create(ctx, todo))
 
@@ -67,7 +70,18 @@ func TestTodoRepository_FindByID(t *testing.T) {
 		assert.Equal(t, todo.Title, got.Title)
 		assert.Equal(t, "牛乳と卵", got.Description)
 		assert.Equal(t, todo.Status, got.Status)
+		assert.Equal(t, &dueDate, got.DueDate)
 		assert.WithinDuration(t, todo.CreatedAt, got.CreatedAt, time.Second)
+	})
+
+	t.Run("due_date未設定", func(t *testing.T) {
+		noDue, err := domain.NewTodo("掃除", "", nil)
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, noDue))
+
+		got, err := repo.FindByID(ctx, noDue.ID)
+		require.NoError(t, err)
+		assert.Nil(t, got.DueDate)
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -85,11 +99,14 @@ func TestTodoRepository_Update(t *testing.T) {
 	todo, err := domain.NewTodo("買い物", "メモ", nil)
 	require.NoError(t, err)
 	require.NoError(t, repo.Create(ctx, todo))
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 
 	t.Run("正常系", func(t *testing.T) {
 		require.NoError(t, todo.ChangeTitle("掃除"))
 		require.NoError(t, todo.ChangeDescription("床と窓"))
 		require.NoError(t, todo.ChangeStatus(domain.StatusDone))
+		todo.ChangeDueDate(&dueDate)
 
 		err := repo.Update(ctx, todo)
 		require.NoError(t, err)
@@ -99,6 +116,25 @@ func TestTodoRepository_Update(t *testing.T) {
 		assert.Equal(t, "掃除", got.Title)
 		assert.Equal(t, "床と窓", got.Description)
 		assert.Equal(t, domain.StatusDone, got.Status)
+		assert.Equal(t, &dueDate, got.DueDate)
+	})
+
+	t.Run("due_dateを変更", func(t *testing.T) {
+		todo.ChangeDueDate(&next)
+		require.NoError(t, repo.Update(ctx, todo))
+
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &next, got.DueDate)
+	})
+
+	t.Run("due_dateを解除", func(t *testing.T) {
+		todo.ChangeDueDate(nil)
+		require.NoError(t, repo.Update(ctx, todo))
+
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Nil(t, got.DueDate)
 	})
 
 	t.Run("not found", func(t *testing.T) {
