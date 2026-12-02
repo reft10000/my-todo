@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -46,9 +47,22 @@ type createTodoRequest struct {
 }
 
 type updateTodoRequest struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Status      *string `json:"status"`
+	Title       *string        `json:"title"`
+	Description *string        `json:"description"`
+	Status      *string        `json:"status"`
+	DueDate     nullableString `json:"due_date"`
+}
+
+// *string だけではキーの省略と null を区別できないため、UnmarshalJSON が呼ばれたかで「キーあり」を判定する。
+// null のときも UnmarshalJSON は呼ばれる
+type nullableString struct {
+	Set   bool
+	Value *string
+}
+
+func (n *nullableString) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	return json.Unmarshal(data, &n.Value)
 }
 
 type createTodoResponse struct {
@@ -73,14 +87,10 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(ErrBadRequest)
 		return
 	}
-	var dueDate *time.Time
-	if req.DueDate != nil {
-		d, err := time.Parse(dueDateLayout, *req.DueDate)
-		if err != nil {
-			c.Error(ErrInvalidDueDate)
-			return
-		}
-		dueDate = &d
+	dueDate, err := parseDueDate(req.DueDate)
+	if err != nil {
+		c.Error(err)
+		return
 	}
 	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, dueDate)
 	if err != nil {
@@ -173,10 +183,18 @@ func (h *TodoHandler) Update(c *gin.Context) {
 		return
 	}
 
+	dueDate, err := parseDueDate(req.DueDate.Value)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+
 	todo, err := h.usecase.Update(c.Request.Context(), id, usecase.UpdateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
+		Title:        req.Title,
+		Description:  req.Description,
+		Status:       req.Status,
+		DueDate:      dueDate,
+		ClearDueDate: req.DueDate.Set && req.DueDate.Value == nil,
 	})
 	if err != nil {
 		c.Error(err)
@@ -205,6 +223,17 @@ func (h *TodoHandler) Delete(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func parseDueDate(s *string) (*time.Time, error) {
+	if s == nil {
+		return nil, nil
+	}
+	d, err := time.Parse(dueDateLayout, *s)
+	if err != nil {
+		return nil, ErrInvalidDueDate
+	}
+	return &d, nil
 }
 
 func formatDueDate(dueDate *time.Time) *string {
