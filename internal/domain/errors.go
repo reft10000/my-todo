@@ -1,17 +1,21 @@
 package domain
 
-import "net/http"
+type ErrorKind int
+
+const (
+	ErrorKindInvalid ErrorKind = iota + 1
+	ErrorKindNotFound
+)
 
 type AppError struct {
-	Code    int
+	Kind    ErrorKind
 	Message string
 }
 
 func (e *AppError) Error() string { return e.Message }
 
 var (
-	ErrInvalidTitle  = &AppError{Code: http.StatusBadRequest, Message: "invalid title"}
-	ErrBadRequest    = &AppError{Code: http.StatusBadRequest, Message: "bad request"}
-	ErrNotFound      = &AppError{Code: http.StatusNotFound, Message: "todo not found"}
-	ErrInvalidStatus = &AppError{Code: http.StatusBadRequest, Message: "invalid status"}
+	ErrInvalidTitle  = &AppError{Kind: ErrorKindInvalid, Message: "invalid title"}
+	ErrNotFound      = &AppError{Kind: ErrorKindNotFound, Message: "todo not found"}
+	ErrInvalidStatus = &AppError{Kind: ErrorKindInvalid, Message: "invalid status"}
 )

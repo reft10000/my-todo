@@ -20,10 +20,11 @@ func TestErrorHandler(t *testing.T) {
 		err      error
 		wantCode int
 	}{
-		{"AppError 400", domain.ErrBadRequest, 400},
-		{"AppErrorのCodeを使う", &domain.AppError{Code: http.StatusNotFound, Message: "not found"}, 404},
+		{"ErrorKindInvalid 400", domain.ErrInvalidTitle, 400},
+		{"ErrorKindNotFound 404", &domain.AppError{Kind: domain.ErrorKindNotFound, Message: "not found"}, 404},
 		{"wrapされたAppError", fmt.Errorf("wrap: %w", domain.ErrInvalidTitle), 400},
 		{"ErrNotFound 404", domain.ErrNotFound, 404},
+		{"未知のErrorKind", &domain.AppError{Kind: domain.ErrorKind(999), Message: "unknown kind"}, 500},
 		{"unknown error", errors.New("unknown"), 500},
 	}
 
@@ -50,7 +51,7 @@ func TestErrorHandler_DoesNotMutateDomainErrors(t *testing.T) {
 	r := gin.New()
 	r.Use(middleware.ErrorHandler())
 	r.GET("/test", func(c *gin.Context) {
-		c.Error(domain.ErrBadRequest)
+		c.Error(domain.ErrInvalidTitle)
 	})
 
 	req := httptest.NewRequest(http.MethodGet, "/test", nil)

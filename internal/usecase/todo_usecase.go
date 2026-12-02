@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 )
 
+var ErrNoUpdateFields = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+
 type TodoUsecase struct {
 	repo domain.TodoRepository
 }
@@ -63,7 +65,7 @@ type UpdateInput struct {
 
 func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
 	if input.Title == nil && input.Status == nil {
-		return nil, domain.ErrBadRequest
+		return nil, ErrNoUpdateFields
 	}
 
 	todo, err := u.repo.FindByID(ctx, id)

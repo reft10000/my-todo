@@ -181,7 +181,7 @@ func TestTodoHandler_Get(t *testing.T) {
 			callUc:     false,
 			mockResult: nil,
 			mockErr:    nil,
-			wantErr:    domain.ErrBadRequest,
+			wantErr:    handler.ErrBadRequest,
 			wantStatus: 0,
 		},
 		{
@@ -222,7 +222,7 @@ func TestTodoHandler_Get(t *testing.T) {
 			mockUc.AssertExpectations(t)
 			if tt.wantErr != nil {
 				assert.True(t, c.Errors.Last() != nil)
-				if errors.Is(tt.wantErr, domain.ErrBadRequest) || errors.Is(tt.wantErr, domain.ErrNotFound) {
+				if errors.Is(tt.wantErr, handler.ErrBadRequest) || errors.Is(tt.wantErr, domain.ErrNotFound) {
 					assert.ErrorIs(t, c.Errors.Last().Err, tt.wantErr)
 				}
 				return
@@ -280,14 +280,14 @@ func TestTodoHandler_Update(t *testing.T) {
 			paramID: "abc",
 			body:    `{"title":"掃除"}`,
 			callUc:  false,
-			wantErr: domain.ErrBadRequest,
+			wantErr: handler.ErrBadRequest,
 		},
 		{
 			name:    "JSONが不正",
 			paramID: id.String(),
 			body:    `{"title":`,
 			callUc:  false,
-			wantErr: domain.ErrBadRequest,
+			wantErr: handler.ErrBadRequest,
 		},
 		{
 			name:    "not found",
@@ -360,7 +360,7 @@ func TestTodoHandler_Delete(t *testing.T) {
 			name:    "idが不正",
 			paramID: "abc",
 			callUc:  false,
-			wantErr: domain.ErrBadRequest,
+			wantErr: handler.ErrBadRequest,
 		},
 		{
 			name:    "not found",
