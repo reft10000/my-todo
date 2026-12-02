@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"my-todo/internal/adapter/handler"
 	"my-todo/internal/domain"
@@ -17,8 +18,8 @@ import (
 
 type mockTodoUsecase struct{}
 
-func (m *mockTodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
-	return domain.NewTodo(title, description, nil)
+func (m *mockTodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+	return domain.NewTodo(title, description, dueDate)
 }
 
 func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {

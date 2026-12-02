@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"my-todo/internal/adapter/handler"
 	"my-todo/internal/domain"
@@ -23,8 +24,8 @@ type mockTodoUsecase struct {
 	mock.Mock
 }
 
-func (m *mockTodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
-	args := m.Called(ctx, title, description)
+func (m *mockTodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+	args := m.Called(ctx, title, description, dueDate)
 
 	var todo *domain.Todo
 	if args.Get(0) != nil {
@@ -43,7 +44,7 @@ func TestTodoHandler_Create(t *testing.T) {
 	c.Request.Header.Set("Content-Type", "application/json")
 
 	mockUc := new(mockTodoUsecase)
-	mockUc.On("Create", mock.Anything, title, "").Return(nil, domain.ErrInvalidTitle)
+	mockUc.On("Create", mock.Anything, title, "", (*time.Time)(nil)).Return(nil, domain.ErrInvalidTitle)
 
 	h := handler.NewTodoHandler(mockUc)
 
@@ -72,7 +73,7 @@ func TestTodoHandler_Create_Description(t *testing.T) {
 
 			created := &domain.Todo{ID: uuid.New(), Title: "買い物", Description: tt.wantDescription, Status: domain.StatusPending}
 			mockUc := new(mockTodoUsecase)
-			mockUc.On("Create", mock.Anything, "買い物", tt.wantDescription).Return(created, nil)
+			mockUc.On("Create", mock.Anything, "買い物", tt.wantDescription, (*time.Time)(nil)).Return(created, nil)
 
 			h := handler.NewTodoHandler(mockUc)
 			h.Create(c)

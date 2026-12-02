@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"my-todo/internal/domain"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -18,8 +19,8 @@ func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
 	return &TodoUsecase{repo: repo}
 }
 
-func (u *TodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
-	todo, err := domain.NewTodo(title, description, nil)
+func (u *TodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+	todo, err := domain.NewTodo(title, description, dueDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"my-todo/internal/domain"
 	"my-todo/internal/usecase"
@@ -18,7 +19,7 @@ const maxListLimit = 100
 var ErrBadRequest = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
 
 type TodoUsecaseInterface interface {
-	Create(ctx context.Context, title, description string) (*domain.Todo, error)
+	Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error)
 	List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error)
 	Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error)
 	Update(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error)
@@ -65,7 +66,7 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(ErrBadRequest)
 		return
 	}
-	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description)
+	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, nil)
 	if err != nil {
 		c.Error(err)
 		return
