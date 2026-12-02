@@ -38,6 +38,9 @@ func (r *TodoRepository) Create(ctx context.Context, todo *domain.Todo) error {
 
 func (r *TodoRepository) List(ctx context.Context, params domain.ListParams) (domain.ListResult[domain.Todo], error) {
 	query := r.client.Todo.Query()
+	if params.Filter != nil && params.Filter.Status != nil {
+		query = query.Where(ent_todo.StatusEQ(ent_todo.Status(*params.Filter.Status)))
+	}
 
 	total, err := query.Count(ctx)
 	if err != nil {
