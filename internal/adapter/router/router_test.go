@@ -18,7 +18,7 @@ import (
 type mockTodoUsecase struct{}
 
 func (m *mockTodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
-	return domain.NewTodo(title, description)
+	return domain.NewTodo(title, description, nil)
 }
 
 func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
