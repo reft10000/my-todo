@@ -1,8 +1,56 @@
 version: "2"
 
 linters:
+  enable:
+    - depguard
   settings:
     errcheck:
       exclude-functions:
         # c.Error はエラーをコンテキストに積むだけで、戻り値は積んだエラーそのもの。確認すべき失敗がない
         - (*github.com/gin-gonic/gin.Context).Error
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: my-todo/internal/usecase
+              desc: domain は他のレイヤーに依存しない
+            - pkg: my-todo/internal/adapter
+              desc: domain は他のレイヤーに依存しない
+            - pkg: my-todo/internal/infra
+              desc: domain は他のレイヤーに依存しない
+            - pkg: github.com/gin-gonic/gin
+              desc: domain から gin を使わない
+            - pkg: entgo.io/ent
+              desc: domain から ent を使わない
+        usecase:
+          files:
+            - "**/internal/usecase/**"
+          deny:
+            - pkg: my-todo/internal/adapter
+              desc: usecase は adapter に依存しない
+            - pkg: my-todo/internal/infra
+              desc: usecase は infra に依存しない
+            - pkg: github.com/gin-gonic/gin
+              desc: usecase から gin を使わない
+            - pkg: entgo.io/ent
+              desc: usecase から ent を使わない
+        adapter:
+          files:
+            - "**/internal/adapter/**"
+          deny:
+            - pkg: my-todo/internal/infra
+              desc: ent の型を infra の外に出さない
+            - pkg: entgo.io/ent
+              desc: ent の型を infra の外に出さない
+        infra:
+          files:
+            - "**/internal/infra/**"
+          deny:
+            - pkg: my-todo/internal/usecase
+              desc: infra は domain だけに依存する
+            - pkg: my-todo/internal/adapter
+              desc: infra は domain だけに依存する
+            - pkg: github.com/gin-gonic/gin
+              desc: infra から gin を使わない

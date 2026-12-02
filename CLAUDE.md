@@ -13,7 +13,8 @@ docker-compose up -d   # MySQL起動
 make atlas-apply       # マイグレーション適用
 make run               # サーバ起動 (:8080)
 make test              # 全テスト（repositoryのテストはtestcontainersでDockerを使う）
-make lint              # golangci-lint
+make lint              # golangci-lint（depguard で import の向きも確かめる）
+make check             # gofmt・entの生成物・既存マイグレーション・atlas.sum の確認（コミット済みの状態で実行する）
 make fmt               # gofmt
 make ent-generate      # entのコード生成
 make atlas-diff        # schemaの差分からマイグレーションファイルを生成

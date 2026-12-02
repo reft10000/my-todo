@@ -45,3 +45,17 @@ atlas-diff:
 
 atlas-apply:
 	atlas migrate apply --env local
+
+# PR前に、ツールで判定できるものをまとめて確かめる。ent の生成とマイグレーションの比較はコミット済みの状態が前提
+BASE ?= main
+MIGRATIONS_DIR := internal/infra/ent/migrate/migrations
+
+.PHONY: check
+check:
+	@test -z "$$(gofmt -l .)" || (echo "gofmt の差分があります:"; gofmt -l .; exit 1)
+	@# ent の生成は go run -mod=mod で ent コマンドの依存を go.sum に足すが、tidy 済みの go.sum には不要なので元に戻す
+	@cp go.sum go.sum.bak; $(MAKE) --no-print-directory ent-generate; status=$$?; mv go.sum.bak go.sum; exit $$status
+	@test -z "$$(git status --porcelain -- internal/infra/ent)" || (echo "ent の生成物が schema と一致しません:"; git status --porcelain -- internal/infra/ent; exit 1)
+	@test -z "$$(git diff --name-only --diff-filter=MDR $(BASE)...HEAD -- $(MIGRATIONS_DIR) ':!$(MIGRATIONS_DIR)/atlas.sum')" || (echo "既存のマイグレーションファイルが変更されています:"; git diff --name-status --diff-filter=MDR $(BASE)...HEAD -- $(MIGRATIONS_DIR) ':!$(MIGRATIONS_DIR)/atlas.sum'; exit 1)
+	@atlas migrate validate --env local
+	@echo "check: OK"
