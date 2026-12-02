@@ -31,8 +31,9 @@ func (u *TodoUsecase) Create(ctx context.Context, title, description string, due
 }
 
 type ListInput struct {
-	Page  int
-	Limit int
+	Page   int
+	Limit  int
+	Status *string
 }
 
 func (u *TodoUsecase) List(ctx context.Context, input ListInput) (*domain.ListResult[domain.Todo], error) {
@@ -41,6 +42,13 @@ func (u *TodoUsecase) List(ctx context.Context, input ListInput) (*domain.ListRe
 			Page:  input.Page,
 			Limit: input.Limit,
 		},
+	}
+	if input.Status != nil {
+		status, err := domain.ParseStatus(*input.Status)
+		if err != nil {
+			return nil, err
+		}
+		params.Filter = &domain.FilterParams{Status: &status}
 	}
 
 	result, err := u.repo.List(ctx, params)

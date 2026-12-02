@@ -82,6 +82,14 @@ func (t *Todo) ChangeStatus(status Status) error {
 	return nil
 }
 
+func ParseStatus(s string) (Status, error) {
+	status := Status(s)
+	if !status.isValid() {
+		return "", ErrInvalidStatus
+	}
+	return status, nil
+}
+
 func (s Status) isValid() bool {
 	switch s {
 	case StatusPending, StatusInProgress, StatusDone:

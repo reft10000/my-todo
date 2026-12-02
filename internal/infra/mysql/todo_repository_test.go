@@ -53,6 +53,61 @@ func TestTodoRepository_List(t *testing.T) {
 	}
 }
 
+func TestTodoRepository_List_Status(t *testing.T) {
+	client := SetupTestDB(t)
+	repo := mysql.NewTodoRepository(client)
+	ctx := context.Background()
+
+	for _, status := range []domain.Status{domain.StatusDone, domain.StatusPending, domain.StatusPending} {
+		todo, err := domain.NewTodo("買い物", "", nil)
+		require.NoError(t, err)
+		require.NoError(t, todo.ChangeStatus(status))
+		require.NoError(t, repo.Create(ctx, todo))
+	}
+
+	statusPtr := func(s domain.Status) *domain.Status { return &s }
+
+	t.Run("pendingで絞り込む", func(t *testing.T) {
+		result, err := repo.List(ctx, domain.ListParams{
+			Pagination: domain.PaginationParams{Page: 1, Limit: 20},
+			Filter:     &domain.FilterParams{Status: statusPtr(domain.StatusPending)},
+		})
+
+		assert.NoError(t, err)
+		assert.Len(t, result.Todos, 2)
+		assert.Equal(t, 2, result.Total)
+		assert.False(t, result.HasNext)
+		for _, todo := range result.Todos {
+			assert.Equal(t, domain.StatusPending, todo.Status)
+		}
+	})
+
+	t.Run("pendingで絞り込み、次のページがある", func(t *testing.T) {
+		result, err := repo.List(ctx, domain.ListParams{
+			Pagination: domain.PaginationParams{Page: 1, Limit: 1},
+			Filter:     &domain.FilterParams{Status: statusPtr(domain.StatusPending)},
+		})
+
+		require.NoError(t, err)
+		require.Len(t, result.Todos, 1)
+		assert.Equal(t, 2, result.Total)
+		assert.True(t, result.HasNext)
+		assert.Equal(t, domain.StatusPending, result.Todos[0].Status)
+	})
+
+	t.Run("該当なし", func(t *testing.T) {
+		result, err := repo.List(ctx, domain.ListParams{
+			Pagination: domain.PaginationParams{Page: 1, Limit: 20},
+			Filter:     &domain.FilterParams{Status: statusPtr(domain.StatusInProgress)},
+		})
+
+		assert.NoError(t, err)
+		assert.Empty(t, result.Todos)
+		assert.Equal(t, 0, result.Total)
+		assert.False(t, result.HasNext)
+	})
+}
+
 func TestTodoRepository_FindByID(t *testing.T) {
 	client := SetupTestDB(t)
 	repo := mysql.NewTodoRepository(client)

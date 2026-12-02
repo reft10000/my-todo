@@ -22,6 +22,13 @@ var (
 		Name:       "todos",
 		Columns:    TodosColumns,
 		PrimaryKey: []*schema.Column{TodosColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "todo_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{TodosColumns[3], TodosColumns[5]},
+			},
+		},
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
