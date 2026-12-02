@@ -88,6 +88,76 @@ func TestTodoHandler_Create_Description(t *testing.T) {
 	}
 }
 
+func TestTodoHandler_Create_DueDate(t *testing.T) {
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name        string
+		body        string
+		wantDueDate *time.Time
+		wantResp    any
+	}{
+		{"指定あり", `{"title":"買い物","due_date":"2026-12-31"}`, &dueDate, "2026-12-31"},
+		{"省略", `{"title":"買い物"}`, nil, nil},
+		{"null", `{"title":"買い物","due_date":null}`, nil, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest("POST", "/todos", strings.NewReader(tt.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			created := &domain.Todo{ID: uuid.New(), Title: "買い物", Status: domain.StatusPending, DueDate: tt.wantDueDate}
+			mockUc := new(mockTodoUsecase)
+			mockUc.On("Create", mock.Anything, "買い物", "", tt.wantDueDate).Return(created, nil)
+
+			h := handler.NewTodoHandler(mockUc)
+			h.Create(c)
+
+			mockUc.AssertExpectations(t)
+			assert.Nil(t, c.Errors.Last())
+			assert.Equal(t, http.StatusCreated, rec.Code)
+			var body map[string]any
+			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.Contains(t, body, "due_date")
+			assert.Equal(t, tt.wantResp, body["due_date"])
+		})
+	}
+}
+
+func TestTodoHandler_Create_InvalidDueDate(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		wantErr error
+	}{
+		{"スラッシュ区切り", `{"title":"買い物","due_date":"2026/12/31"}`, handler.ErrInvalidDueDate},
+		{"存在しない日付", `{"title":"買い物","due_date":"2026-02-30"}`, handler.ErrInvalidDueDate},
+		{"時刻付き", `{"title":"買い物","due_date":"2026-12-31T00:00:00Z"}`, handler.ErrInvalidDueDate},
+		{"空文字", `{"title":"買い物","due_date":""}`, handler.ErrInvalidDueDate},
+		{"数値", `{"title":"買い物","due_date":20261231}`, handler.ErrBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest("POST", "/todos", strings.NewReader(tt.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			mockUc := new(mockTodoUsecase)
+			h := handler.NewTodoHandler(mockUc)
+			h.Create(c)
+
+			mockUc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			assert.NotNil(t, c.Errors.Last())
+			assert.ErrorIs(t, c.Errors.Last().Err, tt.wantErr)
+		})
+	}
+}
+
 func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
 	args := m.Called(ctx, input)
 
@@ -99,6 +169,8 @@ func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*d
 }
 
 func TestTodoHandler_List(t *testing.T) {
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+
 	tests := []struct {
 		name       string
 		query      string
@@ -111,7 +183,7 @@ func TestTodoHandler_List(t *testing.T) {
 			name:  "正常系",
 			query: "?page=1&limit=20",
 			mockResult: &domain.ListResult[domain.Todo]{
-				Todos:   []domain.Todo{{Title: "買い物", Description: "牛乳と卵"}, {Title: "掃除"}},
+				Todos:   []domain.Todo{{Title: "買い物", Description: "牛乳と卵", DueDate: &dueDate}, {Title: "掃除"}},
 				Total:   2,
 				Page:    1,
 				Limit:   20,
@@ -174,14 +246,17 @@ func TestTodoHandler_List(t *testing.T) {
 				assert.Nil(t, c.Errors.Last())
 				assert.Equal(t, tt.wantStatus, rec.Code)
 				var body struct {
-					Todos []map[string]string `json:"todos"`
+					Todos []map[string]any `json:"todos"`
 				}
 				assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 				assert.Len(t, body.Todos, len(tt.mockResult.Todos))
 				for i, todo := range tt.mockResult.Todos {
 					assert.Contains(t, body.Todos[i], "description")
 					assert.Equal(t, todo.Description, body.Todos[i]["description"])
+					assert.Contains(t, body.Todos[i], "due_date")
 				}
+				assert.Equal(t, "2026-12-31", body.Todos[0]["due_date"])
+				assert.Nil(t, body.Todos[1]["due_date"])
 			}
 		})
 	}
@@ -199,7 +274,8 @@ func (m *mockTodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, 
 
 func TestTodoHandler_Get(t *testing.T) {
 	id := uuid.New()
-	found := &domain.Todo{ID: id, Title: "買い物", Description: "牛乳と卵", Status: domain.StatusPending}
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	found := &domain.Todo{ID: id, Title: "買い物", Description: "牛乳と卵", Status: domain.StatusPending, DueDate: &dueDate}
 
 	tests := []struct {
 		name       string
@@ -274,12 +350,13 @@ func TestTodoHandler_Get(t *testing.T) {
 
 			assert.Nil(t, c.Errors.Last())
 			assert.Equal(t, tt.wantStatus, rec.Code)
-			var body map[string]string
+			var body map[string]any
 			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 			assert.Equal(t, id.String(), body["id"])
 			assert.Equal(t, "買い物", body["title"])
 			assert.Equal(t, "牛乳と卵", body["description"])
 			assert.Equal(t, "pending", body["status"])
+			assert.Equal(t, "2026-12-31", body["due_date"])
 		})
 	}
 }
