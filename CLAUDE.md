@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+## プロジェクト概要
+
+Go製のTodo REST API。レイヤードアーキテクチャ（クリーンアーキテクチャ寄り）の学習を目的としている。
+
+- Go / Gin / ent / MySQL 8.0 / Atlas / testify / testcontainers
+
+## コマンド
+
+```bash
+docker-compose up -d   # MySQL起動
+make atlas-apply       # マイグレーション適用
+make run               # サーバ起動 (:8080)
+make test              # 全テスト（repositoryのテストはtestcontainersでDockerを使う）
+make lint              # golangci-lint
+make fmt               # gofmt
+make ent-generate      # entのコード生成
+make atlas-diff        # schemaの差分からマイグレーションファイルを生成
+```
+
+変更後は `make fmt` と `make test` が通ることを確認する。
+
+## アーキテクチャ
+
+```
+cmd/api/main.go     依存の組み立て（DI）のみ。ロジックを書かない
+internal/
+  domain/           エンティティ・値・Repository interface・ドメインエラー
+  usecase/          アプリケーションロジック（取得 → ドメイン操作 → 保存）
+  adapter/
+    handler/        HTTPリクエストの解釈・入力チェック・レスポンス整形
+    middleware/     エラー → HTTPレスポンスへの変換
+    router/         ルーティング定義
+  infra/
+    mysql/          domain.TodoRepository の実装（ent ↔ domain の詰め替え）
+    ent/            entの生成コード・schema・マイグレーション
+```
+
+- 依存の向きは `adapter → usecase → domain ← infra`。domainは他のどのパッケージにも依存しない
+- usecase / domain から gin・ent をimportしない
+- entの型をinfraの外に出さず、repositoryで domain.Todo に詰め替える
+
+## DBスキーマの変更手順
+
+1. `internal/infra/ent/schema/` を編集する
+2. `make ent-generate` を実行する
+3. `make atlas-diff` でマイグレーションファイルを生成する
+4. 生成された差分を確認する
+
+`internal/infra/ent/` 以下は `schema/` と `generate.go` 以外すべて生成コードなので、**手で編集しない**。
+既存のマイグレーションファイルや `atlas.sum` も手で書き換えない。
+
+## コーディング
+
+- コメントは基本的に書かない。コードを読んでも分からない理由や背景があるときだけ、日本語で書く
+- 長くてコメントなしでは読みにくい関数は、処理のまとまりごとに切り出し、関数名で意図を表す
+- 呼び出し元が1か所の短い処理は、関数に切り出さない
+- まだ使わない抽象化（interface、引数、汎用化）を先に作らない
+
+## Git / PR の運用
+
+- 作業は `main` から切ったブランチで行う。ブランチ名は `feature/xxx`, `fix/xxx`, `refactor/xxx`, `chore/xxx`
+- 1つの機能・1つのバグ修正につき1ブランチ・1PR
