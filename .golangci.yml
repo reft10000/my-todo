@@ -1,1 +1,8 @@
 version: "2"
+
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        # c.Error はエラーをコンテキストに積むだけで、戻り値は積んだエラーそのもの。確認すべき失敗がない
+        - (*github.com/gin-gonic/gin.Context).Error
