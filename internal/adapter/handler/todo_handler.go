@@ -19,6 +19,10 @@ const maxListLimit = 100
 
 const dueDateLayout = "2006-01-02"
 
+// minDueDateYear はMySQLのDATE型がサポートする範囲の下限。
+// 0001-01-01 はGoのゼロ値になり、ドライバが '0000-00-00' として送ってMySQLに拒否される
+const minDueDateYear = 1000
+
 var (
 	ErrBadRequest     = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
 	ErrInvalidDueDate = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "invalid due_date"}
@@ -206,7 +210,7 @@ func parseDueDate(s *string) (*time.Time, error) {
 		return nil, nil
 	}
 	d, err := time.Parse(dueDateLayout, *s)
-	if err != nil {
+	if err != nil || d.Year() < minDueDateYear {
 		return nil, ErrInvalidDueDate
 	}
 	return &d, nil

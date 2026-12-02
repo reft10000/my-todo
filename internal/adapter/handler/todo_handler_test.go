@@ -137,6 +137,8 @@ func TestTodoHandler_Create_InvalidDueDate(t *testing.T) {
 		{"存在しない日付", `{"title":"買い物","due_date":"2026-02-30"}`, handler.ErrInvalidDueDate},
 		{"時刻付き", `{"title":"買い物","due_date":"2026-12-31T00:00:00Z"}`, handler.ErrInvalidDueDate},
 		{"空文字", `{"title":"買い物","due_date":""}`, handler.ErrInvalidDueDate},
+		{"0001-01-01", `{"title":"買い物","due_date":"0001-01-01"}`, handler.ErrInvalidDueDate},
+		{"999年", `{"title":"買い物","due_date":"0999-12-31"}`, handler.ErrInvalidDueDate},
 		{"数値", `{"title":"買い物","due_date":20261231}`, handler.ErrBadRequest},
 	}
 
