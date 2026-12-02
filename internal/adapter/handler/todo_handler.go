@@ -117,10 +117,12 @@ func (h *TodoHandler) List(c *gin.Context) {
 		return
 	}
 
-	result, err := h.usecase.List(c.Request.Context(), usecase.ListInput{
-		Page:  page,
-		Limit: limit,
-	})
+	input := usecase.ListInput{Page: page, Limit: limit}
+	if status, ok := c.GetQuery("status"); ok {
+		input.Status = &status
+	}
+
+	result, err := h.usecase.List(c.Request.Context(), input)
 	if err != nil {
 		c.Error(err)
 		return
