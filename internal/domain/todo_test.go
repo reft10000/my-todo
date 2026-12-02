@@ -157,6 +157,31 @@ func TestTodo_ChangeDescription(t *testing.T) {
 	}
 }
 
+func TestTodo_ChangeDueDate(t *testing.T) {
+	current := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		initial *time.Time
+		dueDate *time.Time
+	}{
+		{"未設定から設定", nil, &current},
+		{"別の日付に変更", &current, &next},
+		{"nilで解除", &current, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", "", tt.initial)
+			assert.NoError(t, err)
+
+			todo.ChangeDueDate(tt.dueDate)
+			assert.Equal(t, tt.dueDate, todo.DueDate)
+		})
+	}
+}
+
 func TestTodo_ChangeStatus(t *testing.T) {
 	tests := []struct {
 		name       string
