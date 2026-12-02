@@ -12,5 +12,6 @@ description: 機能追加・バグ修正をTDD（Red → Green → Refactor）�
 3. **Green**: テストが通る最小限の実装をする → `feat: 〜 (Green)`（バグ修正なら `fix:`）でコミット
 4. **Refactor**: 必要なときだけ、テストが通ったまま整理する → `refactor: 〜` でコミット
 
+- `.plans/` に該当する計画書があれば、そのステップとテストケースに従う
 - レイヤーは domain → usecase → handler → router → repository の順に進める
 - テストの書き方は、同じレイヤーにある既存のテストに合わせる
