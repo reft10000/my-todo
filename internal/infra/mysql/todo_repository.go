@@ -27,6 +27,7 @@ func (r *TodoRepository) Create(ctx context.Context, todo *domain.Todo) error {
 		SetTitle(todo.Title).
 		SetDescription(todo.Description).
 		SetStatus(ent_todo.Status(todo.Status)).
+		SetNillableDueDate(todo.DueDate).
 		SetCreatedAt(todo.CreatedAt).
 		Save(ctx)
 	if err != nil {
@@ -80,12 +81,17 @@ func (r *TodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.To
 }
 
 func (r *TodoRepository) Update(ctx context.Context, todo *domain.Todo) error {
-	_, err := r.client.Todo.
+	update := r.client.Todo.
 		UpdateOneID(todo.ID).
 		SetTitle(todo.Title).
 		SetDescription(todo.Description).
-		SetStatus(ent_todo.Status(todo.Status)).
-		Save(ctx)
+		SetStatus(ent_todo.Status(todo.Status))
+	if todo.DueDate != nil {
+		update.SetDueDate(*todo.DueDate)
+	} else {
+		update.ClearDueDate()
+	}
+	_, err := update.Save(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return domain.ErrNotFound
@@ -111,6 +117,7 @@ func toDomainTodo(t *ent.Todo) domain.Todo {
 		Title:       t.Title,
 		Description: t.Description,
 		Status:      domain.Status(t.Status),
+		DueDate:     t.DueDate,
 		CreatedAt:   t.CreatedAt,
 	}
 }
