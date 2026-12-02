@@ -377,7 +377,8 @@ func TestTodoHandler_Update(t *testing.T) {
 	description := "牛乳と卵"
 	emptyDescription := ""
 	status := "done"
-	updated := &domain.Todo{ID: id, Title: title, Description: description, Status: domain.StatusDone}
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	updated := &domain.Todo{ID: id, Title: title, Description: description, Status: domain.StatusDone, DueDate: &dueDate}
 
 	tests := []struct {
 		name       string
@@ -416,6 +417,38 @@ func TestTodoHandler_Update(t *testing.T) {
 			input:      usecase.UpdateInput{Description: &emptyDescription},
 			mockResult: updated,
 			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "due_dateを指定",
+			paramID:    id.String(),
+			body:       `{"due_date":"2026-12-31"}`,
+			callUc:     true,
+			input:      usecase.UpdateInput{DueDate: &dueDate},
+			mockResult: updated,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "due_dateをnullで解除",
+			paramID:    id.String(),
+			body:       `{"due_date":null}`,
+			callUc:     true,
+			input:      usecase.UpdateInput{ClearDueDate: true},
+			mockResult: updated,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:    "due_dateの形式が不正",
+			paramID: id.String(),
+			body:    `{"due_date":"2026/12/31"}`,
+			callUc:  false,
+			wantErr: handler.ErrInvalidDueDate,
+		},
+		{
+			name:    "due_dateが数値",
+			paramID: id.String(),
+			body:    `{"due_date":20261231}`,
+			callUc:  false,
+			wantErr: handler.ErrBadRequest,
 		},
 		{
 			name:    "idが不正",
@@ -467,12 +500,13 @@ func TestTodoHandler_Update(t *testing.T) {
 
 			assert.Nil(t, c.Errors.Last())
 			assert.Equal(t, tt.wantStatus, rec.Code)
-			var body map[string]string
+			var body map[string]any
 			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 			assert.Equal(t, id.String(), body["id"])
 			assert.Equal(t, "掃除", body["title"])
 			assert.Equal(t, "牛乳と卵", body["description"])
 			assert.Equal(t, "done", body["status"])
+			assert.Equal(t, "2026-12-31", body["due_date"])
 		})
 	}
 }
