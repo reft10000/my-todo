@@ -19,7 +19,7 @@ func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
 }
 
 func (u *TodoUsecase) Create(ctx context.Context, title string) (*domain.Todo, error) {
-	todo, err := domain.NewTodo(title)
+	todo, err := domain.NewTodo(title, "")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}

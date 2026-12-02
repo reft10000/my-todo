@@ -15,7 +15,8 @@ type AppError struct {
 func (e *AppError) Error() string { return e.Message }
 
 var (
-	ErrInvalidTitle  = &AppError{Kind: ErrorKindInvalid, Message: "invalid title"}
-	ErrNotFound      = &AppError{Kind: ErrorKindNotFound, Message: "todo not found"}
-	ErrInvalidStatus = &AppError{Kind: ErrorKindInvalid, Message: "invalid status"}
+	ErrInvalidTitle       = &AppError{Kind: ErrorKindInvalid, Message: "invalid title"}
+	ErrNotFound           = &AppError{Kind: ErrorKindNotFound, Message: "todo not found"}
+	ErrInvalidStatus      = &AppError{Kind: ErrorKindInvalid, Message: "invalid status"}
+	ErrInvalidDescription = &AppError{Kind: ErrorKindInvalid, Message: "invalid description"}
 )
