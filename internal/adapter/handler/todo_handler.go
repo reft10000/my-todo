@@ -34,18 +34,21 @@ func NewTodoHandler(uc TodoUsecaseInterface) *TodoHandler {
 }
 
 type createTodoRequest struct {
-	Title string `json:"title" binding:"required"`
+	Title       string `json:"title" binding:"required"`
+	Description string `json:"description"`
 }
 
 type updateTodoRequest struct {
-	Title  *string `json:"title"`
-	Status *string `json:"status"`
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	Status      *string `json:"status"`
 }
 
 type createTodoResponse struct {
-	ID     string `json:"id"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
 }
 
 type listTodoResponse struct {
@@ -62,16 +65,17 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(ErrBadRequest)
 		return
 	}
-	todo, err := h.usecase.Create(c.Request.Context(), req.Title, "")
+	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description)
 	if err != nil {
 		c.Error(err)
 		return
 	}
 
 	c.JSON(http.StatusCreated, createTodoResponse{
-		ID:     todo.ID.String(),
-		Title:  todo.Title,
-		Status: string(todo.Status),
+		ID:          todo.ID.String(),
+		Title:       todo.Title,
+		Description: todo.Description,
+		Status:      string(todo.Status),
 	})
 }
 
@@ -99,9 +103,10 @@ func (h *TodoHandler) List(c *gin.Context) {
 	todos := make([]createTodoResponse, len(result.Todos))
 	for i, t := range result.Todos {
 		todos[i] = createTodoResponse{
-			ID:     t.ID.String(),
-			Title:  t.Title,
-			Status: string(t.Status),
+			ID:          t.ID.String(),
+			Title:       t.Title,
+			Description: t.Description,
+			Status:      string(t.Status),
 		}
 	}
 
@@ -128,9 +133,10 @@ func (h *TodoHandler) Get(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, createTodoResponse{
-		ID:     todo.ID.String(),
-		Title:  todo.Title,
-		Status: string(todo.Status),
+		ID:          todo.ID.String(),
+		Title:       todo.Title,
+		Description: todo.Description,
+		Status:      string(todo.Status),
 	})
 }
 
@@ -148,8 +154,9 @@ func (h *TodoHandler) Update(c *gin.Context) {
 	}
 
 	todo, err := h.usecase.Update(c.Request.Context(), id, usecase.UpdateInput{
-		Title:  req.Title,
-		Status: req.Status,
+		Title:       req.Title,
+		Description: req.Description,
+		Status:      req.Status,
 	})
 	if err != nil {
 		c.Error(err)
@@ -157,9 +164,10 @@ func (h *TodoHandler) Update(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, createTodoResponse{
-		ID:     todo.ID.String(),
-		Title:  todo.Title,
-		Status: string(todo.Status),
+		ID:          todo.ID.String(),
+		Title:       todo.Title,
+		Description: todo.Description,
+		Status:      string(todo.Status),
 	})
 }
 
