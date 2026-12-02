@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"my-todo/internal/domain"
 	"my-todo/internal/usecase"
@@ -43,19 +44,22 @@ func (m *mockTodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domai
 
 func TestTodoUsecase_Create(t *testing.T) {
 	errDB := errors.New("db error")
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name        string
 		title       string
 		description string
+		dueDate     *time.Time
 		repoErr     error
 		wantErr     error
 		wantCreate  bool
 	}{
-		{"正常系", "買い物", "牛乳と卵", nil, nil, true},
-		{"タイトル空", "", "", nil, domain.ErrInvalidTitle, false},
-		{"description長すぎ", "買い物", strings.Repeat("あ", 1001), nil, domain.ErrInvalidDescription, false},
-		{"DB error", "買い物", "", errDB, errDB, true},
+		{"正常系", "買い物", "牛乳と卵", &dueDate, nil, nil, true},
+		{"due_date未設定", "買い物", "", nil, nil, nil, true},
+		{"タイトル空", "", "", nil, nil, domain.ErrInvalidTitle, false},
+		{"description長すぎ", "買い物", strings.Repeat("あ", 1001), nil, nil, domain.ErrInvalidDescription, false},
+		{"DB error", "買い物", "", nil, errDB, errDB, true},
 	}
 
 	for _, tt := range tests {
@@ -68,7 +72,7 @@ func TestTodoUsecase_Create(t *testing.T) {
 				},
 			}
 			uc := usecase.NewTodoUsecase(repo)
-			todo, err := uc.Create(context.Background(), tt.title, tt.description)
+			todo, err := uc.Create(context.Background(), tt.title, tt.description, tt.dueDate)
 
 			assert.Equal(t, tt.wantCreate, created != nil)
 			if tt.wantErr != nil {
@@ -79,6 +83,7 @@ func TestTodoUsecase_Create(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, tt.title, created.Title)
 			assert.Equal(t, tt.description, created.Description)
+			assert.Equal(t, tt.dueDate, created.DueDate)
 			assert.Equal(t, created, todo)
 		})
 	}
