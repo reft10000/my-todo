@@ -70,6 +70,10 @@ func (t *Todo) ChangeDescription(description string) error {
 	return nil
 }
 
+func (t *Todo) ChangeDueDate(dueDate *time.Time) {
+	t.DueDate = dueDate
+}
+
 func (t *Todo) ChangeStatus(status Status) error {
 	if !status.isValid() {
 		return ErrInvalidStatus
