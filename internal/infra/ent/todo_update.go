@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"my-todo/internal/infra/ent/predicate"
 	"my-todo/internal/infra/ent/todo"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -66,6 +67,26 @@ func (_u *TodoUpdate) SetNillableStatus(v *todo.Status) *TodoUpdate {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
+	return _u
+}
+
+// SetDueDate sets the "due_date" field.
+func (_u *TodoUpdate) SetDueDate(v time.Time) *TodoUpdate {
+	_u.mutation.SetDueDate(v)
+	return _u
+}
+
+// SetNillableDueDate sets the "due_date" field if the given value is not nil.
+func (_u *TodoUpdate) SetNillableDueDate(v *time.Time) *TodoUpdate {
+	if v != nil {
+		_u.SetDueDate(*v)
+	}
+	return _u
+}
+
+// ClearDueDate clears the value of the "due_date" field.
+func (_u *TodoUpdate) ClearDueDate() *TodoUpdate {
+	_u.mutation.ClearDueDate()
 	return _u
 }
 
@@ -137,6 +158,12 @@ func (_u *TodoUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(todo.FieldStatus, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.DueDate(); ok {
+		_spec.SetField(todo.FieldDueDate, field.TypeTime, value)
+	}
+	if _u.mutation.DueDateCleared() {
+		_spec.ClearField(todo.FieldDueDate, field.TypeTime)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{todo.Label}
@@ -196,6 +223,26 @@ func (_u *TodoUpdateOne) SetNillableStatus(v *todo.Status) *TodoUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
+	return _u
+}
+
+// SetDueDate sets the "due_date" field.
+func (_u *TodoUpdateOne) SetDueDate(v time.Time) *TodoUpdateOne {
+	_u.mutation.SetDueDate(v)
+	return _u
+}
+
+// SetNillableDueDate sets the "due_date" field if the given value is not nil.
+func (_u *TodoUpdateOne) SetNillableDueDate(v *time.Time) *TodoUpdateOne {
+	if v != nil {
+		_u.SetDueDate(*v)
+	}
+	return _u
+}
+
+// ClearDueDate clears the value of the "due_date" field.
+func (_u *TodoUpdateOne) ClearDueDate() *TodoUpdateOne {
+	_u.mutation.ClearDueDate()
 	return _u
 }
 
@@ -296,6 +343,12 @@ func (_u *TodoUpdateOne) sqlSave(ctx context.Context) (_node *Todo, err error) {
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(todo.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.DueDate(); ok {
+		_spec.SetField(todo.FieldDueDate, field.TypeTime, value)
+	}
+	if _u.mutation.DueDateCleared() {
+		_spec.ClearField(todo.FieldDueDate, field.TypeTime)
 	}
 	_node = &Todo{config: _u.config}
 	_spec.Assign = _node.assignValues

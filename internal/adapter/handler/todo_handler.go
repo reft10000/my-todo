@@ -2,8 +2,10 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"my-todo/internal/domain"
 	"my-todo/internal/usecase"
@@ -15,10 +17,19 @@ import (
 // maxListLimit は一覧取得で1ページに返す件数の上限
 const maxListLimit = 100
 
-var ErrBadRequest = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+const dueDateLayout = "2006-01-02"
+
+// minDueDateYear はMySQLのDATE型がサポートする範囲の下限。
+// 0001-01-01 はGoのゼロ値になり、ドライバが '0000-00-00' として送ってMySQLに拒否される
+const minDueDateYear = 1000
+
+var (
+	ErrBadRequest     = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+	ErrInvalidDueDate = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "invalid due_date"}
+)
 
 type TodoUsecaseInterface interface {
-	Create(ctx context.Context, title, description string) (*domain.Todo, error)
+	Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error)
 	List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error)
 	Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error)
 	Update(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error)
@@ -34,21 +45,36 @@ func NewTodoHandler(uc TodoUsecaseInterface) *TodoHandler {
 }
 
 type createTodoRequest struct {
-	Title       string `json:"title" binding:"required"`
-	Description string `json:"description"`
+	Title       string  `json:"title" binding:"required"`
+	Description string  `json:"description"`
+	DueDate     *string `json:"due_date"`
 }
 
 type updateTodoRequest struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Status      *string `json:"status"`
+	Title       *string        `json:"title"`
+	Description *string        `json:"description"`
+	Status      *string        `json:"status"`
+	DueDate     nullableString `json:"due_date"`
+}
+
+// *string だけではキーの省略と null を区別できないため、UnmarshalJSON が呼ばれたかで「キーあり」を判定する。
+// null のときも UnmarshalJSON は呼ばれる
+type nullableString struct {
+	Set   bool
+	Value *string
+}
+
+func (n *nullableString) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	return json.Unmarshal(data, &n.Value)
 }
 
 type createTodoResponse struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Status      string `json:"status"`
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Status      string  `json:"status"`
+	DueDate     *string `json:"due_date"`
 }
 
 type listTodoResponse struct {
@@ -65,18 +91,18 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(ErrBadRequest)
 		return
 	}
-	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description)
+	dueDate, err := parseDueDate(req.DueDate)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, dueDate)
 	if err != nil {
 		c.Error(err)
 		return
 	}
 
-	c.JSON(http.StatusCreated, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-	})
+	c.JSON(http.StatusCreated, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) List(c *gin.Context) {
@@ -102,12 +128,7 @@ func (h *TodoHandler) List(c *gin.Context) {
 
 	todos := make([]createTodoResponse, len(result.Todos))
 	for i, t := range result.Todos {
-		todos[i] = createTodoResponse{
-			ID:          t.ID.String(),
-			Title:       t.Title,
-			Description: t.Description,
-			Status:      string(t.Status),
-		}
+		todos[i] = toTodoResponse(t)
 	}
 
 	c.JSON(http.StatusOK, listTodoResponse{
@@ -132,12 +153,7 @@ func (h *TodoHandler) Get(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-	})
+	c.JSON(http.StatusOK, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) Update(c *gin.Context) {
@@ -153,22 +169,25 @@ func (h *TodoHandler) Update(c *gin.Context) {
 		return
 	}
 
+	dueDate, err := parseDueDate(req.DueDate.Value)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+
 	todo, err := h.usecase.Update(c.Request.Context(), id, usecase.UpdateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
+		Title:        req.Title,
+		Description:  req.Description,
+		Status:       req.Status,
+		DueDate:      dueDate,
+		ClearDueDate: req.DueDate.Set && req.DueDate.Value == nil,
 	})
 	if err != nil {
 		c.Error(err)
 		return
 	}
 
-	c.JSON(http.StatusOK, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-	})
+	c.JSON(http.StatusOK, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) Delete(c *gin.Context) {
@@ -184,4 +203,30 @@ func (h *TodoHandler) Delete(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func parseDueDate(s *string) (*time.Time, error) {
+	if s == nil {
+		return nil, nil
+	}
+	d, err := time.Parse(dueDateLayout, *s)
+	if err != nil || d.Year() < minDueDateYear {
+		return nil, ErrInvalidDueDate
+	}
+	return &d, nil
+}
+
+func toTodoResponse(todo domain.Todo) createTodoResponse {
+	var dueDate *string
+	if todo.DueDate != nil {
+		d := todo.DueDate.Format(dueDateLayout)
+		dueDate = &d
+	}
+	return createTodoResponse{
+		ID:          todo.ID.String(),
+		Title:       todo.Title,
+		Description: todo.Description,
+		Status:      string(todo.Status),
+		DueDate:     dueDate,
+	}
 }

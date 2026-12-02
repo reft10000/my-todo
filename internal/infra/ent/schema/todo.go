@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
 )
@@ -25,6 +26,10 @@ func (Todo) Fields() []ent.Field {
 		field.Enum("status").
 			Values("pending", "in_progress", "done").
 			Default("pending"),
+		field.Time("due_date").
+			Optional().
+			Nillable().
+			SchemaType(map[string]string{dialect.MySQL: "date"}),
 		field.Time("created_at").
 			Immutable().
 			Default(time.Now),

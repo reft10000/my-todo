@@ -3,12 +3,13 @@ package domain
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestNewTodo(t *testing.T) {
-	todo, err := NewTodo("買い物", "牛乳と卵")
+	todo, err := NewTodo("買い物", "牛乳と卵", nil)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, todo.ID)
 	assert.Equal(t, "買い物", todo.Title)
@@ -29,7 +30,7 @@ func TestNewTodo_Description(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物", tt.description)
+			todo, err := NewTodo("買い物", tt.description, nil)
 			if tt.wantErr != nil {
 				assert.Nil(t, todo)
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -37,6 +38,26 @@ func TestNewTodo_Description(t *testing.T) {
 			}
 			assert.NoError(t, err)
 			assert.Equal(t, tt.description, todo.Description)
+		})
+	}
+}
+
+func TestNewTodo_DueDate(t *testing.T) {
+	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		dueDate *time.Time
+	}{
+		{"指定あり", &dueDate},
+		{"未設定", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", "", tt.dueDate)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.dueDate, todo.DueDate)
 		})
 	}
 }
@@ -52,7 +73,7 @@ func TestNewTodo_InvalidTitle(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo(tt.title, "")
+			todo, err := NewTodo(tt.title, "", nil)
 			assert.Nil(t, todo)
 			assert.ErrorIs(t, err, ErrInvalidTitle)
 		})
@@ -94,7 +115,7 @@ func TestTodo_ChangeTitle(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物", "")
+			todo, err := NewTodo("買い物", "", nil)
 			assert.NoError(t, err)
 
 			err = todo.ChangeTitle(tt.title)
@@ -122,7 +143,7 @@ func TestTodo_ChangeDescription(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物", "メモ")
+			todo, err := NewTodo("買い物", "メモ", nil)
 			assert.NoError(t, err)
 
 			err = todo.ChangeDescription(tt.description)
@@ -132,6 +153,31 @@ func TestTodo_ChangeDescription(t *testing.T) {
 				assert.NoError(t, err)
 			}
 			assert.Equal(t, tt.wantDescription, todo.Description)
+		})
+	}
+}
+
+func TestTodo_ChangeDueDate(t *testing.T) {
+	current := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		initial *time.Time
+		dueDate *time.Time
+	}{
+		{"未設定から設定", nil, &current},
+		{"別の日付に変更", &current, &next},
+		{"nilで解除", &current, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			todo, err := NewTodo("買い物", "", tt.initial)
+			assert.NoError(t, err)
+
+			todo.ChangeDueDate(tt.dueDate)
+			assert.Equal(t, tt.dueDate, todo.DueDate)
 		})
 	}
 }
@@ -152,7 +198,7 @@ func TestTodo_ChangeStatus(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			todo, err := NewTodo("買い物", "")
+			todo, err := NewTodo("買い物", "", nil)
 			assert.NoError(t, err)
 
 			err = todo.ChangeStatus(tt.status)

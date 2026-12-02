@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"my-todo/internal/domain"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -18,8 +19,8 @@ func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
 	return &TodoUsecase{repo: repo}
 }
 
-func (u *TodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
-	todo, err := domain.NewTodo(title, description)
+func (u *TodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+	todo, err := domain.NewTodo(title, description, dueDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}
@@ -59,13 +60,15 @@ func (u *TodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, erro
 }
 
 type UpdateInput struct {
-	Title       *string
-	Description *string
-	Status      *string
+	Title        *string
+	Description  *string
+	Status       *string
+	DueDate      *time.Time
+	ClearDueDate bool
 }
 
 func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
-	if input.Title == nil && input.Description == nil && input.Status == nil {
+	if input.Title == nil && input.Description == nil && input.Status == nil && input.DueDate == nil && !input.ClearDueDate {
 		return nil, ErrNoUpdateFields
 	}
 
@@ -88,6 +91,12 @@ func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInpu
 		if err := todo.ChangeStatus(domain.Status(*input.Status)); err != nil {
 			return nil, err
 		}
+	}
+	if input.DueDate != nil {
+		todo.ChangeDueDate(input.DueDate)
+	}
+	if input.ClearDueDate {
+		todo.ChangeDueDate(nil)
 	}
 
 	if err := u.repo.Update(ctx, todo); err != nil {

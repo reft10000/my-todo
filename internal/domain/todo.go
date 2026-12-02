@@ -27,10 +27,11 @@ type Todo struct {
 	Title       string
 	Description string
 	Status      Status
+	DueDate     *time.Time
 	CreatedAt   time.Time
 }
 
-func NewTodo(title, description string) (*Todo, error) {
+func NewTodo(title, description string, dueDate *time.Time) (*Todo, error) {
 	if !isValidTitle(title) {
 		return nil, ErrInvalidTitle
 	}
@@ -48,6 +49,7 @@ func NewTodo(title, description string) (*Todo, error) {
 		Title:       title,
 		Description: description,
 		Status:      StatusPending,
+		DueDate:     dueDate,
 		CreatedAt:   time.Now(),
 	}, nil
 }
@@ -66,6 +68,10 @@ func (t *Todo) ChangeDescription(description string) error {
 	}
 	t.Description = description
 	return nil
+}
+
+func (t *Todo) ChangeDueDate(dueDate *time.Time) {
+	t.DueDate = dueDate
 }
 
 func (t *Todo) ChangeStatus(status Status) error {

@@ -23,7 +23,7 @@ func init() {
 	// todo.DefaultDescription holds the default value on creation for the description field.
 	todo.DefaultDescription = todoDescDescription.Default.(string)
 	// todoDescCreatedAt is the schema descriptor for created_at field.
-	todoDescCreatedAt := todoFields[4].Descriptor()
+	todoDescCreatedAt := todoFields[5].Descriptor()
 	// todo.DefaultCreatedAt holds the default value on creation for the created_at field.
 	todo.DefaultCreatedAt = todoDescCreatedAt.Default.(func() time.Time)
 }
