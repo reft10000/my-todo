@@ -1,5 +1,5 @@
 ---
-name: plan
+name: plan-k
 description: 機能追加の前に計画を立て、計画書を .plans/ に置くときに使う
 ---
 
