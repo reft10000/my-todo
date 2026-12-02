@@ -264,6 +264,49 @@ func TestTodoHandler_List(t *testing.T) {
 	}
 }
 
+func TestTodoHandler_List_Status(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	tests := []struct {
+		name       string
+		query      string
+		wantStatus *string
+		mockErr    error
+	}{
+		{"pending", "?status=pending", strPtr("pending"), nil},
+		{"空文字は省略と区別する", "?status=", strPtr(""), nil},
+		{"省略", "", nil, nil},
+		{"usecaseが不正なステータスを返す", "?status=unknown", strPtr("unknown"), domain.ErrInvalidStatus},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest("GET", "/todos"+tt.query, nil)
+
+			var result *domain.ListResult[domain.Todo]
+			if tt.mockErr == nil {
+				result = &domain.ListResult[domain.Todo]{Todos: []domain.Todo{}, Page: 1, Limit: 20}
+			}
+			mockUc := new(mockTodoUsecase)
+			input := usecase.ListInput{Page: 1, Limit: 20, Status: tt.wantStatus}
+			mockUc.On("List", mock.Anything, input).Return(result, tt.mockErr)
+
+			h := handler.NewTodoHandler(mockUc)
+			h.List(c)
+
+			mockUc.AssertExpectations(t)
+			if tt.mockErr != nil {
+				assert.ErrorIs(t, c.Errors.Last(), tt.mockErr)
+				return
+			}
+			assert.Nil(t, c.Errors.Last())
+			assert.Equal(t, http.StatusOK, rec.Code)
+		})
+	}
+}
+
 func (m *mockTodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
 	args := m.Called(ctx, id)
 
