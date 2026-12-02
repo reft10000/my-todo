@@ -53,6 +53,40 @@ func TestTodoHandler_Create(t *testing.T) {
 	assert.ErrorIs(t, c.Errors.Last().Err, domain.ErrInvalidTitle)
 }
 
+func TestTodoHandler_Create_Description(t *testing.T) {
+	tests := []struct {
+		name            string
+		body            string
+		wantDescription string
+	}{
+		{"指定あり", `{"title":"買い物","description":"牛乳と卵"}`, "牛乳と卵"},
+		{"省略", `{"title":"買い物"}`, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest("POST", "/todos", strings.NewReader(tt.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			created := &domain.Todo{ID: uuid.New(), Title: "買い物", Description: tt.wantDescription, Status: domain.StatusPending}
+			mockUc := new(mockTodoUsecase)
+			mockUc.On("Create", mock.Anything, "買い物", tt.wantDescription).Return(created, nil)
+
+			h := handler.NewTodoHandler(mockUc)
+			h.Create(c)
+
+			mockUc.AssertExpectations(t)
+			assert.Nil(t, c.Errors.Last())
+			assert.Equal(t, http.StatusCreated, rec.Code)
+			var body map[string]string
+			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.Equal(t, tt.wantDescription, body["description"])
+		})
+	}
+}
+
 func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
 	args := m.Called(ctx, input)
 
@@ -76,7 +110,7 @@ func TestTodoHandler_List(t *testing.T) {
 			name:  "正常系",
 			query: "?page=1&limit=20",
 			mockResult: &domain.ListResult[domain.Todo]{
-				Todos:   []domain.Todo{{Title: "買い物"}, {Title: "掃除"}},
+				Todos:   []domain.Todo{{Title: "買い物", Description: "牛乳と卵"}, {Title: "掃除"}},
 				Total:   2,
 				Page:    1,
 				Limit:   20,
@@ -138,6 +172,15 @@ func TestTodoHandler_List(t *testing.T) {
 			} else {
 				assert.Nil(t, c.Errors.Last())
 				assert.Equal(t, tt.wantStatus, rec.Code)
+				var body struct {
+					Todos []map[string]string `json:"todos"`
+				}
+				assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+				assert.Len(t, body.Todos, len(tt.mockResult.Todos))
+				for i, todo := range tt.mockResult.Todos {
+					assert.Contains(t, body.Todos[i], "description")
+					assert.Equal(t, todo.Description, body.Todos[i]["description"])
+				}
 			}
 		})
 	}
@@ -155,7 +198,7 @@ func (m *mockTodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, 
 
 func TestTodoHandler_Get(t *testing.T) {
 	id := uuid.New()
-	found := &domain.Todo{ID: id, Title: "買い物", Status: domain.StatusPending}
+	found := &domain.Todo{ID: id, Title: "買い物", Description: "牛乳と卵", Status: domain.StatusPending}
 
 	tests := []struct {
 		name       string
@@ -234,6 +277,7 @@ func TestTodoHandler_Get(t *testing.T) {
 			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 			assert.Equal(t, id.String(), body["id"])
 			assert.Equal(t, "買い物", body["title"])
+			assert.Equal(t, "牛乳と卵", body["description"])
 			assert.Equal(t, "pending", body["status"])
 		})
 	}
@@ -252,8 +296,10 @@ func (m *mockTodoUsecase) Update(ctx context.Context, id uuid.UUID, input usecas
 func TestTodoHandler_Update(t *testing.T) {
 	id := uuid.New()
 	title := "掃除"
+	description := "牛乳と卵"
+	emptyDescription := ""
 	status := "done"
-	updated := &domain.Todo{ID: id, Title: title, Status: domain.StatusDone}
+	updated := &domain.Todo{ID: id, Title: title, Description: description, Status: domain.StatusDone}
 
 	tests := []struct {
 		name       string
@@ -272,6 +318,24 @@ func TestTodoHandler_Update(t *testing.T) {
 			body:       `{"title":"掃除","status":"done"}`,
 			callUc:     true,
 			input:      usecase.UpdateInput{Title: &title, Status: &status},
+			mockResult: updated,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "descriptionを指定",
+			paramID:    id.String(),
+			body:       `{"description":"牛乳と卵"}`,
+			callUc:     true,
+			input:      usecase.UpdateInput{Description: &description},
+			mockResult: updated,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "descriptionを空文字で指定",
+			paramID:    id.String(),
+			body:       `{"description":""}`,
+			callUc:     true,
+			input:      usecase.UpdateInput{Description: &emptyDescription},
 			mockResult: updated,
 			wantStatus: http.StatusOK,
 		},
@@ -329,6 +393,7 @@ func TestTodoHandler_Update(t *testing.T) {
 			assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 			assert.Equal(t, id.String(), body["id"])
 			assert.Equal(t, "掃除", body["title"])
+			assert.Equal(t, "牛乳と卵", body["description"])
 			assert.Equal(t, "done", body["status"])
 		})
 	}
