@@ -88,8 +88,8 @@ func TestTodoRepository_List_Status(t *testing.T) {
 			Filter:     &domain.FilterParams{Status: statusPtr(domain.StatusPending)},
 		})
 
-		assert.NoError(t, err)
-		assert.Len(t, result.Todos, 1)
+		require.NoError(t, err)
+		require.Len(t, result.Todos, 1)
 		assert.Equal(t, 2, result.Total)
 		assert.True(t, result.HasNext)
 		assert.Equal(t, domain.StatusPending, result.Todos[0].Status)
