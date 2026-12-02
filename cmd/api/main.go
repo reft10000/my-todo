@@ -22,12 +22,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	repo := mysql.NewTodoRepository(client)
 	uc := usecase.NewTodoUsecase(repo)
 	h := handler.NewTodoHandler(uc)
 
 	r := router.SetupRouter(h)
-	r.Run(":8080")
+	if err := r.Run(":8080"); err != nil {
+		log.Fatalf("failed to run server: %v", err)
+	}
 }

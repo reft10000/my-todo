@@ -22,14 +22,14 @@ func SetupTestDB(t *testing.T) *ent.Client {
 		tcmysql.WithPassword("password"),
 	)
 	require.NoError(t, err)
-	t.Cleanup(func() { container.Terminate(ctx) })
+	t.Cleanup(func() { assert.NoError(t, container.Terminate(ctx)) })
 
 	dsn, err := container.ConnectionString(ctx, "parseTime=true")
 	assert.NoError(t, err)
 
 	client, err := mysql.NewClient(dsn)
 	assert.NoError(t, err)
-	t.Cleanup(func() { client.Close() })
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
 
 	return client
 }
