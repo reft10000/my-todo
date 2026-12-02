@@ -15,6 +15,8 @@ import (
 // maxListLimit は一覧取得で1ページに返す件数の上限
 const maxListLimit = 100
 
+var ErrBadRequest = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+
 type TodoUsecaseInterface interface {
 	Create(ctx context.Context, title string) (*domain.Todo, error)
 	List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error)
@@ -57,7 +59,7 @@ type listTodoResponse struct {
 func (h *TodoHandler) Create(c *gin.Context) {
 	var req createTodoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 	todo, err := h.usecase.Create(c.Request.Context(), req.Title)
@@ -76,12 +78,12 @@ func (h *TodoHandler) Create(c *gin.Context) {
 func (h *TodoHandler) List(c *gin.Context) {
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 	limit, err := strconv.Atoi(c.DefaultQuery("limit", "20"))
 	if err != nil || limit < 1 || limit > maxListLimit {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 
@@ -115,7 +117,7 @@ func (h *TodoHandler) List(c *gin.Context) {
 func (h *TodoHandler) Get(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 
@@ -135,13 +137,13 @@ func (h *TodoHandler) Get(c *gin.Context) {
 func (h *TodoHandler) Update(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 
 	var req updateTodoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 
@@ -164,7 +166,7 @@ func (h *TodoHandler) Update(c *gin.Context) {
 func (h *TodoHandler) Delete(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		c.Error(domain.ErrBadRequest)
+		c.Error(ErrBadRequest)
 		return
 	}
 

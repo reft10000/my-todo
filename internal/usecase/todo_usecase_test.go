@@ -166,6 +166,7 @@ func TestTodoUsecase_Get(t *testing.T) {
 func TestTodoUsecase_Update(t *testing.T) {
 	id := uuid.New()
 	ptr := func(s string) *string { return &s }
+	errDB := errors.New("db error")
 
 	tests := []struct {
 		name       string
@@ -201,7 +202,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 		{
 			name:    "どちらも未指定",
 			input:   usecase.UpdateInput{},
-			wantErr: domain.ErrBadRequest,
+			wantErr: usecase.ErrNoUpdateFields,
 		},
 		{
 			name:    "タイトル不正",
@@ -222,8 +223,8 @@ func TestTodoUsecase_Update(t *testing.T) {
 		{
 			name:       "DB error",
 			input:      usecase.UpdateInput{Title: ptr("掃除")},
-			updateErr:  errors.New("db error"),
-			wantErr:    errors.New("db error"),
+			updateErr:  errDB,
+			wantErr:    errDB,
 			wantUpdate: true,
 		},
 	}
@@ -251,10 +252,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 			if tt.wantErr != nil {
 				assert.Error(t, err)
 				assert.Nil(t, todo)
-				var appErr *domain.AppError
-				if errors.As(tt.wantErr, &appErr) {
-					assert.ErrorIs(t, err, tt.wantErr)
-				}
+				assert.ErrorIs(t, err, tt.wantErr)
 				return
 			}
 			assert.NoError(t, err)
