@@ -16,7 +16,12 @@ import (
 // maxListLimit は一覧取得で1ページに返す件数の上限
 const maxListLimit = 100
 
-var ErrBadRequest = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+const dueDateLayout = "2006-01-02"
+
+var (
+	ErrBadRequest     = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
+	ErrInvalidDueDate = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "invalid due_date"}
+)
 
 type TodoUsecaseInterface interface {
 	Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error)
@@ -35,8 +40,9 @@ func NewTodoHandler(uc TodoUsecaseInterface) *TodoHandler {
 }
 
 type createTodoRequest struct {
-	Title       string `json:"title" binding:"required"`
-	Description string `json:"description"`
+	Title       string  `json:"title" binding:"required"`
+	Description string  `json:"description"`
+	DueDate     *string `json:"due_date"`
 }
 
 type updateTodoRequest struct {
@@ -46,10 +52,11 @@ type updateTodoRequest struct {
 }
 
 type createTodoResponse struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Status      string `json:"status"`
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Status      string  `json:"status"`
+	DueDate     *string `json:"due_date"`
 }
 
 type listTodoResponse struct {
@@ -66,7 +73,16 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(ErrBadRequest)
 		return
 	}
-	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, nil)
+	var dueDate *time.Time
+	if req.DueDate != nil {
+		d, err := time.Parse(dueDateLayout, *req.DueDate)
+		if err != nil {
+			c.Error(ErrInvalidDueDate)
+			return
+		}
+		dueDate = &d
+	}
+	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, dueDate)
 	if err != nil {
 		c.Error(err)
 		return
@@ -77,6 +93,7 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		Title:       todo.Title,
 		Description: todo.Description,
 		Status:      string(todo.Status),
+		DueDate:     formatDueDate(todo.DueDate),
 	})
 }
 
@@ -108,6 +125,7 @@ func (h *TodoHandler) List(c *gin.Context) {
 			Title:       t.Title,
 			Description: t.Description,
 			Status:      string(t.Status),
+			DueDate:     formatDueDate(t.DueDate),
 		}
 	}
 
@@ -138,6 +156,7 @@ func (h *TodoHandler) Get(c *gin.Context) {
 		Title:       todo.Title,
 		Description: todo.Description,
 		Status:      string(todo.Status),
+		DueDate:     formatDueDate(todo.DueDate),
 	})
 }
 
@@ -169,6 +188,7 @@ func (h *TodoHandler) Update(c *gin.Context) {
 		Title:       todo.Title,
 		Description: todo.Description,
 		Status:      string(todo.Status),
+		DueDate:     formatDueDate(todo.DueDate),
 	})
 }
 
@@ -185,4 +205,12 @@ func (h *TodoHandler) Delete(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func formatDueDate(dueDate *time.Time) *string {
+	if dueDate == nil {
+		return nil
+	}
+	s := dueDate.Format(dueDateLayout)
+	return &s
 }
