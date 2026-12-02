@@ -98,13 +98,7 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-		DueDate:     formatDueDate(todo.DueDate),
-	})
+	c.JSON(http.StatusCreated, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) List(c *gin.Context) {
@@ -130,13 +124,7 @@ func (h *TodoHandler) List(c *gin.Context) {
 
 	todos := make([]createTodoResponse, len(result.Todos))
 	for i, t := range result.Todos {
-		todos[i] = createTodoResponse{
-			ID:          t.ID.String(),
-			Title:       t.Title,
-			Description: t.Description,
-			Status:      string(t.Status),
-			DueDate:     formatDueDate(t.DueDate),
-		}
+		todos[i] = toTodoResponse(t)
 	}
 
 	c.JSON(http.StatusOK, listTodoResponse{
@@ -161,13 +149,7 @@ func (h *TodoHandler) Get(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-		DueDate:     formatDueDate(todo.DueDate),
-	})
+	c.JSON(http.StatusOK, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) Update(c *gin.Context) {
@@ -201,13 +183,7 @@ func (h *TodoHandler) Update(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, createTodoResponse{
-		ID:          todo.ID.String(),
-		Title:       todo.Title,
-		Description: todo.Description,
-		Status:      string(todo.Status),
-		DueDate:     formatDueDate(todo.DueDate),
-	})
+	c.JSON(http.StatusOK, toTodoResponse(*todo))
 }
 
 func (h *TodoHandler) Delete(c *gin.Context) {
@@ -236,10 +212,17 @@ func parseDueDate(s *string) (*time.Time, error) {
 	return &d, nil
 }
 
-func formatDueDate(dueDate *time.Time) *string {
-	if dueDate == nil {
-		return nil
+func toTodoResponse(todo domain.Todo) createTodoResponse {
+	var dueDate *string
+	if todo.DueDate != nil {
+		d := todo.DueDate.Format(dueDateLayout)
+		dueDate = &d
 	}
-	s := dueDate.Format(dueDateLayout)
-	return &s
+	return createTodoResponse{
+		ID:          todo.ID.String(),
+		Title:       todo.Title,
+		Description: todo.Description,
+		Status:      string(todo.Status),
+		DueDate:     dueDate,
+	}
 }
