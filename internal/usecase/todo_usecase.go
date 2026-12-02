@@ -18,8 +18,8 @@ func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
 	return &TodoUsecase{repo: repo}
 }
 
-func (u *TodoUsecase) Create(ctx context.Context, title string) (*domain.Todo, error) {
-	todo, err := domain.NewTodo(title, "")
+func (u *TodoUsecase) Create(ctx context.Context, title, description string) (*domain.Todo, error) {
+	todo, err := domain.NewTodo(title, description)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}
