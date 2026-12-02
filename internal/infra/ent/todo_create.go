@@ -27,6 +27,20 @@ func (_c *TodoCreate) SetTitle(v string) *TodoCreate {
 	return _c
 }
 
+// SetDescription sets the "description" field.
+func (_c *TodoCreate) SetDescription(v string) *TodoCreate {
+	_c.mutation.SetDescription(v)
+	return _c
+}
+
+// SetNillableDescription sets the "description" field if the given value is not nil.
+func (_c *TodoCreate) SetNillableDescription(v *string) *TodoCreate {
+	if v != nil {
+		_c.SetDescription(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *TodoCreate) SetStatus(v todo.Status) *TodoCreate {
 	_c.mutation.SetStatus(v)
@@ -96,6 +110,10 @@ func (_c *TodoCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *TodoCreate) defaults() {
+	if _, ok := _c.mutation.Description(); !ok {
+		v := todo.DefaultDescription
+		_c.mutation.SetDescription(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := todo.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -115,6 +133,9 @@ func (_c *TodoCreate) check() error {
 		if err := todo.TitleValidator(v); err != nil {
 			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "Todo.title": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Description(); !ok {
+		return &ValidationError{Name: "description", err: errors.New(`ent: missing required field "Todo.description"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Todo.status"`)}
@@ -165,6 +186,10 @@ func (_c *TodoCreate) createSpec() (*Todo, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(todo.FieldTitle, field.TypeString, value)
 		_node.Title = value
+	}
+	if value, ok := _c.mutation.Description(); ok {
+		_spec.SetField(todo.FieldDescription, field.TypeString, value)
+		_node.Description = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(todo.FieldStatus, field.TypeEnum, value)

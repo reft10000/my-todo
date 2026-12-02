@@ -41,6 +41,20 @@ func (_u *TodoUpdate) SetNillableTitle(v *string) *TodoUpdate {
 	return _u
 }
 
+// SetDescription sets the "description" field.
+func (_u *TodoUpdate) SetDescription(v string) *TodoUpdate {
+	_u.mutation.SetDescription(v)
+	return _u
+}
+
+// SetNillableDescription sets the "description" field if the given value is not nil.
+func (_u *TodoUpdate) SetNillableDescription(v *string) *TodoUpdate {
+	if v != nil {
+		_u.SetDescription(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *TodoUpdate) SetStatus(v todo.Status) *TodoUpdate {
 	_u.mutation.SetStatus(v)
@@ -117,6 +131,9 @@ func (_u *TodoUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(todo.FieldTitle, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Description(); ok {
+		_spec.SetField(todo.FieldDescription, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(todo.FieldStatus, field.TypeEnum, value)
 	}
@@ -150,6 +167,20 @@ func (_u *TodoUpdateOne) SetTitle(v string) *TodoUpdateOne {
 func (_u *TodoUpdateOne) SetNillableTitle(v *string) *TodoUpdateOne {
 	if v != nil {
 		_u.SetTitle(*v)
+	}
+	return _u
+}
+
+// SetDescription sets the "description" field.
+func (_u *TodoUpdateOne) SetDescription(v string) *TodoUpdateOne {
+	_u.mutation.SetDescription(v)
+	return _u
+}
+
+// SetNillableDescription sets the "description" field if the given value is not nil.
+func (_u *TodoUpdateOne) SetNillableDescription(v *string) *TodoUpdateOne {
+	if v != nil {
+		_u.SetDescription(*v)
 	}
 	return _u
 }
@@ -259,6 +290,9 @@ func (_u *TodoUpdateOne) sqlSave(ctx context.Context) (_node *Todo, err error) {
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(todo.FieldTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Description(); ok {
+		_spec.SetField(todo.FieldDescription, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(todo.FieldStatus, field.TypeEnum, value)
