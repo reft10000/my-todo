@@ -60,6 +60,14 @@ func (t *Todo) ChangeTitle(title string) error {
 	return nil
 }
 
+func (t *Todo) ChangeDescription(description string) error {
+	if !isValidDescription(description) {
+		return ErrInvalidDescription
+	}
+	t.Description = description
+	return nil
+}
+
 func (t *Todo) ChangeStatus(status Status) error {
 	if !status.isValid() {
 		return ErrInvalidStatus
