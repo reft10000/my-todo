@@ -140,6 +140,47 @@ func TestTodoUsecase_List(t *testing.T) {
 	}
 }
 
+func TestTodoUsecase_List_Status(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+	statusPtr := func(s domain.Status) *domain.Status { return &s }
+
+	tests := []struct {
+		name       string
+		status     *string
+		wantFilter *domain.FilterParams
+		wantErr    error
+	}{
+		{"指定なし", nil, nil, nil},
+		{"done", strPtr("done"), &domain.FilterParams{Status: statusPtr(domain.StatusDone)}, nil},
+		{"不正な値", strPtr("unknown"), nil, domain.ErrInvalidStatus},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var called bool
+			var gotParams domain.ListParams
+			repo := &mockTodoRepository{
+				ListFunc: func(ctx context.Context, params domain.ListParams) (domain.ListResult[domain.Todo], error) {
+					called = true
+					gotParams = params
+					return domain.ListResult[domain.Todo]{}, nil
+				},
+			}
+			uc := usecase.NewTodoUsecase(repo)
+
+			_, err := uc.List(context.Background(), usecase.ListInput{Page: 1, Limit: 20, Status: tt.status})
+
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				assert.False(t, called)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.wantFilter, gotParams.Filter)
+		})
+	}
+}
+
 func TestTodoUsecase_Get(t *testing.T) {
 	id := uuid.New()
 	found := &domain.Todo{ID: id, Title: "買い物", Status: domain.StatusPending}
