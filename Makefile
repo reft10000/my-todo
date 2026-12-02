@@ -15,8 +15,16 @@ test:
 test-v:
 	go test -v ./...
 
-lint:
-	golangci-lint run ./...
+# バージョンを上げたときに再インストールされるよう、バイナリ名にバージョンを含める
+GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT := bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
+
+$(GOLANGCI_LINT):
+	GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	mv bin/golangci-lint $(GOLANGCI_LINT)
+
+lint: $(GOLANGCI_LINT)
+	$(GOLANGCI_LINT) run ./...
 
 fmt:
 	gofmt -w .
