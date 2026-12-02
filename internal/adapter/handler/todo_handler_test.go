@@ -276,6 +276,7 @@ func TestTodoHandler_List_Status(t *testing.T) {
 		{"pending", "?status=pending", strPtr("pending"), nil},
 		{"空文字は省略と区別する", "?status=", strPtr(""), nil},
 		{"省略", "", nil, nil},
+		{"複数指定は最初の値を使う", "?status=pending&status=done", strPtr("pending"), nil},
 		{"usecaseが不正なステータスを返す", "?status=unknown", strPtr("unknown"), domain.ErrInvalidStatus},
 	}
 
