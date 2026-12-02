@@ -211,3 +211,31 @@ func TestTodo_ChangeStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestParseStatus(t *testing.T) {
+	tests := []struct {
+		name    string
+		s       string
+		want    Status
+		wantErr error
+	}{
+		{"pending", "pending", StatusPending, nil},
+		{"in_progress", "in_progress", StatusInProgress, nil},
+		{"done", "done", StatusDone, nil},
+		{"空文字", "", "", ErrInvalidStatus},
+		{"不正な値", "unknown", "", ErrInvalidStatus},
+		{"大文字", "DONE", "", ErrInvalidStatus},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseStatus(tt.s)
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
