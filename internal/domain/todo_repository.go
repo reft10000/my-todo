@@ -18,7 +18,7 @@ type PaginationParams struct {
 }
 
 type FilterParams struct {
-	Status *string
+	Status *Status
 	UserID *string
 }
 
