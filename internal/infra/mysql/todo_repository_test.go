@@ -2,6 +2,8 @@ package mysql_test
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -158,12 +160,19 @@ func TestTodoRepository_Update(t *testing.T) {
 	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 
 	t.Run("正常系", func(t *testing.T) {
-		require.NoError(t, todo.ChangeTitle("掃除"))
-		require.NoError(t, todo.ChangeDescription("床と窓"))
-		require.NoError(t, todo.ChangeStatus(domain.StatusDone))
-		todo.ChangeDueDate(&dueDate)
-
-		err := repo.Update(ctx, todo)
+		err := repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			if err := target.ChangeTitle("掃除"); err != nil {
+				return err
+			}
+			if err := target.ChangeDescription("床と窓"); err != nil {
+				return err
+			}
+			if err := target.ChangeStatus(domain.StatusDone); err != nil {
+				return err
+			}
+			target.ChangeDueDate(&dueDate)
+			return nil
+		})
 		require.NoError(t, err)
 
 		got, err := repo.FindByID(ctx, todo.ID)
@@ -175,8 +184,10 @@ func TestTodoRepository_Update(t *testing.T) {
 	})
 
 	t.Run("due_dateを変更", func(t *testing.T) {
-		todo.ChangeDueDate(&next)
-		require.NoError(t, repo.Update(ctx, todo))
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ChangeDueDate(&next)
+			return nil
+		}))
 
 		got, err := repo.FindByID(ctx, todo.ID)
 		require.NoError(t, err)
@@ -184,21 +195,103 @@ func TestTodoRepository_Update(t *testing.T) {
 	})
 
 	t.Run("due_dateを解除", func(t *testing.T) {
-		todo.ChangeDueDate(nil)
-		require.NoError(t, repo.Update(ctx, todo))
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ChangeDueDate(nil)
+			return nil
+		}))
 
 		got, err := repo.FindByID(ctx, todo.ID)
 		require.NoError(t, err)
 		assert.Nil(t, got.DueDate)
 	})
 
-	t.Run("not found", func(t *testing.T) {
-		notExist, err := domain.NewTodo("存在しない", "", nil)
-		require.NoError(t, err)
+	t.Run("fnがエラーなら保存しない", func(t *testing.T) {
+		errFn := errors.New("fn error")
+		err := repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			if err := target.ChangeTitle("洗濯"); err != nil {
+				return err
+			}
+			return errFn
+		})
+		assert.ErrorIs(t, err, errFn)
 
-		err = repo.Update(ctx, notExist)
-		assert.ErrorIs(t, err, domain.ErrNotFound)
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "掃除", got.Title)
 	})
+
+	t.Run("fnの中でIDを書き換えても引数のIDの行を更新する", func(t *testing.T) {
+		other, err := domain.NewTodo("別のTodo", "", nil)
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, other))
+
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ID = other.ID
+			return target.ChangeTitle("書き換え")
+		}))
+
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "書き換え", got.Title)
+		gotOther, err := repo.FindByID(ctx, other.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "別のTodo", gotOther.Title)
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		called := false
+		err := repo.Update(ctx, uuid.New(), func(*domain.Todo) error {
+			called = true
+			return nil
+		})
+		assert.ErrorIs(t, err, domain.ErrNotFound)
+		assert.False(t, called)
+	})
+}
+
+func TestTodoRepository_Update_Concurrent(t *testing.T) {
+	client := SetupTestDB(t)
+	repo := mysql.NewTodoRepository(client)
+	ctx := context.Background()
+
+	todo, err := domain.NewTodo("買い物", "", nil)
+	require.NoError(t, err)
+	require.NoError(t, repo.Create(ctx, todo))
+
+	aInFn := make(chan struct{})
+	bInFn := make(chan struct{})
+	var errA, errB error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		errA = repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			close(aInFn)
+			// ロックがなければ、A が fn の中にいる間に B の fn が呼ばれる。
+			// ロックがあれば B は A のコミットまで待たされるので、一定時間で先へ進む
+			select {
+			case <-bInFn:
+			case <-time.After(500 * time.Millisecond):
+			}
+			return target.ChangeTitle("掃除")
+		})
+	}()
+	go func() {
+		defer wg.Done()
+		<-aInFn
+		errB = repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			close(bInFn)
+			return target.ChangeStatus(domain.StatusDone)
+		})
+	}()
+	wg.Wait()
+	require.NoError(t, errA)
+	require.NoError(t, errB)
+
+	got, err := repo.FindByID(ctx, todo.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "掃除", got.Title)
+	assert.Equal(t, domain.StatusDone, got.Status)
 }
 
 func TestTodoRepository_Delete(t *testing.T) {
