@@ -42,3 +42,23 @@ type TodoRepository interface {
 	Update(ctx context.Context, todo *Todo) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
+
+type TodoCreator interface {
+	Create(ctx context.Context, todo *Todo) error
+}
+
+type TodoLister interface {
+	List(ctx context.Context, params ListParams) (ListResult[Todo], error)
+}
+
+type TodoFinder interface {
+	FindByID(ctx context.Context, id uuid.UUID) (*Todo, error)
+}
+
+type TodoUpdater interface {
+	Update(ctx context.Context, todo *Todo) error
+}
+
+type TodoDeleter interface {
+	Delete(ctx context.Context, id uuid.UUID) error
+}
