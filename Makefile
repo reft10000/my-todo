@@ -35,6 +35,12 @@ clean:
 tidy:
 	go mod tidy
 
+# コードから構造（エンドポイントごとの能力と DB 操作など）を抽出する。PR ではこのファイルの差分を確認する
+.PHONY: structure
+structure:
+	@mkdir -p docs
+	go run ./tools/structure . > docs/structure.md.tmp && mv docs/structure.md.tmp docs/structure.md || (rm -f docs/structure.md.tmp; exit 1)
+
 .PHONY: ent-generate
 ent-generate:
 	go generate ./internal/infra/ent/...
