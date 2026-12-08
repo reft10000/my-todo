@@ -42,7 +42,7 @@ func (m *mockTodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domai
 	return m.FindByIDFunc(ctx, id)
 }
 
-func TestTodoUsecase_Create(t *testing.T) {
+func TestCreateTodo(t *testing.T) {
 	errDB := errors.New("db error")
 	dueDate := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 
@@ -71,8 +71,8 @@ func TestTodoUsecase_Create(t *testing.T) {
 					return tt.repoErr
 				},
 			}
-			uc := usecase.NewTodoUsecase(repo)
-			todo, err := uc.Create(context.Background(), tt.title, tt.description, tt.dueDate)
+			uc := usecase.NewCreateTodo(repo)
+			todo, err := uc.Execute(context.Background(), tt.title, tt.description, tt.dueDate)
 
 			assert.Equal(t, tt.wantCreate, created != nil)
 			if tt.wantErr != nil {
@@ -89,7 +89,7 @@ func TestTodoUsecase_Create(t *testing.T) {
 	}
 }
 
-func TestTodoUsecase_List(t *testing.T) {
+func TestListTodos(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   usecase.ListInput
@@ -127,8 +127,8 @@ func TestTodoUsecase_List(t *testing.T) {
 				},
 			}
 			ctx := context.Background()
-			uc := usecase.NewTodoUsecase(repo)
-			result, err := uc.List(ctx, tt.input)
+			uc := usecase.NewListTodos(repo)
+			result, err := uc.Execute(ctx, tt.input)
 			if tt.wantErr {
 				assert.Error(t, err)
 			} else {
@@ -140,7 +140,7 @@ func TestTodoUsecase_List(t *testing.T) {
 	}
 }
 
-func TestTodoUsecase_List_Status(t *testing.T) {
+func TestListTodos_Status(t *testing.T) {
 	strPtr := func(s string) *string { return &s }
 	statusPtr := func(s domain.Status) *domain.Status { return &s }
 
@@ -166,9 +166,9 @@ func TestTodoUsecase_List_Status(t *testing.T) {
 					return domain.ListResult[domain.Todo]{}, nil
 				},
 			}
-			uc := usecase.NewTodoUsecase(repo)
+			uc := usecase.NewListTodos(repo)
 
-			_, err := uc.List(context.Background(), usecase.ListInput{Page: 1, Limit: 20, Status: tt.status})
+			_, err := uc.Execute(context.Background(), usecase.ListInput{Page: 1, Limit: 20, Status: tt.status})
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -181,7 +181,7 @@ func TestTodoUsecase_List_Status(t *testing.T) {
 	}
 }
 
-func TestTodoUsecase_Get(t *testing.T) {
+func TestGetTodo(t *testing.T) {
 	id := uuid.New()
 	found := &domain.Todo{ID: id, Title: "買い物", Status: domain.StatusPending}
 
@@ -205,8 +205,8 @@ func TestTodoUsecase_Get(t *testing.T) {
 					return tt.mock, tt.repoErr
 				},
 			}
-			uc := usecase.NewTodoUsecase(repo)
-			todo, err := uc.Get(context.Background(), id)
+			uc := usecase.NewGetTodo(repo)
+			todo, err := uc.Execute(context.Background(), id)
 			if tt.wantErr != nil {
 				assert.Error(t, err)
 				assert.Nil(t, todo)
@@ -221,7 +221,7 @@ func TestTodoUsecase_Get(t *testing.T) {
 	}
 }
 
-func TestTodoUsecase_Update(t *testing.T) {
+func TestUpdateTodo(t *testing.T) {
 	id := uuid.New()
 	ptr := func(s string) *string { return &s }
 	errDB := errors.New("db error")
@@ -354,8 +354,8 @@ func TestTodoUsecase_Update(t *testing.T) {
 					return tt.updateErr
 				},
 			}
-			uc := usecase.NewTodoUsecase(repo)
-			todo, err := uc.Update(context.Background(), id, tt.input)
+			uc := usecase.NewUpdateTodo(repo, repo)
+			todo, err := uc.Execute(context.Background(), id, tt.input)
 
 			assert.Equal(t, tt.wantUpdate, updateCalled)
 			if tt.wantErr != nil {
@@ -374,7 +374,7 @@ func TestTodoUsecase_Update(t *testing.T) {
 	}
 }
 
-func TestTodoUsecase_Delete(t *testing.T) {
+func TestDeleteTodo(t *testing.T) {
 	id := uuid.New()
 
 	tests := []struct {
@@ -395,8 +395,8 @@ func TestTodoUsecase_Delete(t *testing.T) {
 					return tt.repoErr
 				},
 			}
-			uc := usecase.NewTodoUsecase(repo)
-			err := uc.Delete(context.Background(), id)
+			uc := usecase.NewDeleteTodo(repo)
+			err := uc.Execute(context.Background(), id)
 			if tt.wantErr != nil {
 				assert.Error(t, err)
 				if errors.Is(tt.wantErr, domain.ErrNotFound) {
