@@ -220,6 +220,24 @@ func TestTodoRepository_Update(t *testing.T) {
 		assert.Equal(t, "掃除", got.Title)
 	})
 
+	t.Run("fnの中でIDを書き換えても引数のIDの行を更新する", func(t *testing.T) {
+		other, err := domain.NewTodo("別のTodo", "", nil)
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, other))
+
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ID = other.ID
+			return target.ChangeTitle("書き換え")
+		}))
+
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "書き換え", got.Title)
+		gotOther, err := repo.FindByID(ctx, other.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "別のTodo", gotOther.Title)
+	})
+
 	t.Run("not found", func(t *testing.T) {
 		called := false
 		err := repo.Update(ctx, uuid.New(), func(*domain.Todo) error {
