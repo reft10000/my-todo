@@ -20,11 +20,11 @@ import (
 	"github.com/stretchr/testify/mock"
 )
 
-type mockTodoUsecase struct {
+type mockCreateTodo struct {
 	mock.Mock
 }
 
-func (m *mockTodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+func (m *mockCreateTodo) Execute(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
 	args := m.Called(ctx, title, description, dueDate)
 
 	var todo *domain.Todo
@@ -43,10 +43,10 @@ func TestTodoHandler_Create(t *testing.T) {
 	c.Request = httptest.NewRequest("POST", "/todos", strings.NewReader(body))
 	c.Request.Header.Set("Content-Type", "application/json")
 
-	mockUc := new(mockTodoUsecase)
-	mockUc.On("Create", mock.Anything, title, "", (*time.Time)(nil)).Return(nil, domain.ErrInvalidTitle)
+	mockUc := new(mockCreateTodo)
+	mockUc.On("Execute", mock.Anything, title, "", (*time.Time)(nil)).Return(nil, domain.ErrInvalidTitle)
 
-	h := handler.NewTodoHandler(mockUc)
+	h := handler.NewTodoHandler(handler.TodoUsecases{Create: mockUc})
 
 	h.Create(c)
 
@@ -72,10 +72,10 @@ func TestTodoHandler_Create_Description(t *testing.T) {
 			c.Request.Header.Set("Content-Type", "application/json")
 
 			created := &domain.Todo{ID: uuid.New(), Title: "買い物", Description: tt.wantDescription, Status: domain.StatusPending}
-			mockUc := new(mockTodoUsecase)
-			mockUc.On("Create", mock.Anything, "買い物", tt.wantDescription, (*time.Time)(nil)).Return(created, nil)
+			mockUc := new(mockCreateTodo)
+			mockUc.On("Execute", mock.Anything, "買い物", tt.wantDescription, (*time.Time)(nil)).Return(created, nil)
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Create: mockUc})
 			h.Create(c)
 
 			mockUc.AssertExpectations(t)
@@ -110,10 +110,10 @@ func TestTodoHandler_Create_DueDate(t *testing.T) {
 			c.Request.Header.Set("Content-Type", "application/json")
 
 			created := &domain.Todo{ID: uuid.New(), Title: "買い物", Status: domain.StatusPending, DueDate: tt.wantDueDate}
-			mockUc := new(mockTodoUsecase)
-			mockUc.On("Create", mock.Anything, "買い物", "", tt.wantDueDate).Return(created, nil)
+			mockUc := new(mockCreateTodo)
+			mockUc.On("Execute", mock.Anything, "買い物", "", tt.wantDueDate).Return(created, nil)
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Create: mockUc})
 			h.Create(c)
 
 			mockUc.AssertExpectations(t)
@@ -149,18 +149,22 @@ func TestTodoHandler_Create_InvalidDueDate(t *testing.T) {
 			c.Request = httptest.NewRequest("POST", "/todos", strings.NewReader(tt.body))
 			c.Request.Header.Set("Content-Type", "application/json")
 
-			mockUc := new(mockTodoUsecase)
-			h := handler.NewTodoHandler(mockUc)
+			mockUc := new(mockCreateTodo)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Create: mockUc})
 			h.Create(c)
 
-			mockUc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			mockUc.AssertNotCalled(t, "Execute", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			assert.NotNil(t, c.Errors.Last())
 			assert.ErrorIs(t, c.Errors.Last().Err, tt.wantErr)
 		})
 	}
 }
 
-func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
+type mockListTodos struct {
+	mock.Mock
+}
+
+func (m *mockListTodos) Execute(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
 	args := m.Called(ctx, input)
 
 	var result *domain.ListResult[domain.Todo]
@@ -235,11 +239,11 @@ func TestTodoHandler_List(t *testing.T) {
 			c, _ := gin.CreateTestContext(rec)
 			c.Request = httptest.NewRequest("GET", "/todos"+tt.query, nil)
 
-			mockUc := new(mockTodoUsecase)
+			mockUc := new(mockListTodos)
 			input := usecase.ListInput{Page: 1, Limit: 20}
-			mockUc.On("List", mock.Anything, input).Return(tt.mockResult, tt.mockErr)
+			mockUc.On("Execute", mock.Anything, input).Return(tt.mockResult, tt.mockErr)
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{List: mockUc})
 			h.List(c)
 
 			if tt.wantErr {
@@ -290,11 +294,11 @@ func TestTodoHandler_List_Status(t *testing.T) {
 			if tt.mockErr == nil {
 				result = &domain.ListResult[domain.Todo]{Todos: []domain.Todo{}, Page: 1, Limit: 20}
 			}
-			mockUc := new(mockTodoUsecase)
+			mockUc := new(mockListTodos)
 			input := usecase.ListInput{Page: 1, Limit: 20, Status: tt.wantStatus}
-			mockUc.On("List", mock.Anything, input).Return(result, tt.mockErr)
+			mockUc.On("Execute", mock.Anything, input).Return(result, tt.mockErr)
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{List: mockUc})
 			h.List(c)
 
 			mockUc.AssertExpectations(t)
@@ -308,7 +312,11 @@ func TestTodoHandler_List_Status(t *testing.T) {
 	}
 }
 
-func (m *mockTodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
+type mockGetTodo struct {
+	mock.Mock
+}
+
+func (m *mockGetTodo) Execute(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
 	args := m.Called(ctx, id)
 
 	var todo *domain.Todo
@@ -377,12 +385,12 @@ func TestTodoHandler_Get(t *testing.T) {
 			c.Request = httptest.NewRequest("GET", "/todos/"+tt.paramID, nil)
 			c.Params = gin.Params{{Key: "id", Value: tt.paramID}}
 
-			mockUc := new(mockTodoUsecase)
+			mockUc := new(mockGetTodo)
 			if tt.callUc {
-				mockUc.On("Get", mock.Anything, id).Return(tt.mockResult, tt.mockErr)
+				mockUc.On("Execute", mock.Anything, id).Return(tt.mockResult, tt.mockErr)
 			}
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Get: mockUc})
 			h.Get(c)
 
 			mockUc.AssertExpectations(t)
@@ -407,7 +415,11 @@ func TestTodoHandler_Get(t *testing.T) {
 	}
 }
 
-func (m *mockTodoUsecase) Update(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error) {
+type mockUpdateTodo struct {
+	mock.Mock
+}
+
+func (m *mockUpdateTodo) Execute(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error) {
 	args := m.Called(ctx, id, input)
 
 	var todo *domain.Todo
@@ -529,12 +541,12 @@ func TestTodoHandler_Update(t *testing.T) {
 			c.Request.Header.Set("Content-Type", "application/json")
 			c.Params = gin.Params{{Key: "id", Value: tt.paramID}}
 
-			mockUc := new(mockTodoUsecase)
+			mockUc := new(mockUpdateTodo)
 			if tt.callUc {
-				mockUc.On("Update", mock.Anything, id, tt.input).Return(tt.mockResult, tt.mockErr)
+				mockUc.On("Execute", mock.Anything, id, tt.input).Return(tt.mockResult, tt.mockErr)
 			}
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Update: mockUc})
 			h.Update(c)
 
 			mockUc.AssertExpectations(t)
@@ -557,7 +569,11 @@ func TestTodoHandler_Update(t *testing.T) {
 	}
 }
 
-func (m *mockTodoUsecase) Delete(ctx context.Context, id uuid.UUID) error {
+type mockDeleteTodo struct {
+	mock.Mock
+}
+
+func (m *mockDeleteTodo) Execute(ctx context.Context, id uuid.UUID) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
 }
@@ -601,12 +617,12 @@ func TestTodoHandler_Delete(t *testing.T) {
 			c.Request = httptest.NewRequest("DELETE", "/todos/"+tt.paramID, nil)
 			c.Params = gin.Params{{Key: "id", Value: tt.paramID}}
 
-			mockUc := new(mockTodoUsecase)
+			mockUc := new(mockDeleteTodo)
 			if tt.callUc {
-				mockUc.On("Delete", mock.Anything, id).Return(tt.mockErr)
+				mockUc.On("Execute", mock.Anything, id).Return(tt.mockErr)
 			}
 
-			h := handler.NewTodoHandler(mockUc)
+			h := handler.NewTodoHandler(handler.TodoUsecases{Delete: mockUc})
 			h.Delete(c)
 
 			mockUc.AssertExpectations(t)

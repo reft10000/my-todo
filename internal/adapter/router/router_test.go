@@ -16,13 +16,15 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-type mockTodoUsecase struct{}
+type stubCreateTodo struct{}
 
-func (m *mockTodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+func (s *stubCreateTodo) Execute(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
 	return domain.NewTodo(title, description, dueDate)
 }
 
-func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
+type stubListTodos struct{}
+
+func (s *stubListTodos) Execute(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error) {
 	return &domain.ListResult[domain.Todo]{
 		Todos:   []domain.Todo{},
 		Total:   0,
@@ -32,11 +34,15 @@ func (m *mockTodoUsecase) List(ctx context.Context, input usecase.ListInput) (*d
 	}, nil
 }
 
-func (m *mockTodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
+type stubGetTodo struct{}
+
+func (s *stubGetTodo) Execute(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
 	return &domain.Todo{ID: id, Title: "test todo", Status: domain.StatusPending}, nil
 }
 
-func (m *mockTodoUsecase) Update(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error) {
+type stubUpdateTodo struct{}
+
+func (s *stubUpdateTodo) Execute(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error) {
 	todo := &domain.Todo{ID: id, Title: "test todo", Status: domain.StatusPending}
 	if input.Status != nil {
 		todo.Status = domain.Status(*input.Status)
@@ -44,12 +50,20 @@ func (m *mockTodoUsecase) Update(ctx context.Context, id uuid.UUID, input usecas
 	return todo, nil
 }
 
-func (m *mockTodoUsecase) Delete(ctx context.Context, id uuid.UUID) error {
+type stubDeleteTodo struct{}
+
+func (s *stubDeleteTodo) Execute(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
 func TestRouter(t *testing.T) {
-	h := handler.NewTodoHandler(&mockTodoUsecase{})
+	h := handler.NewTodoHandler(handler.TodoUsecases{
+		Create: &stubCreateTodo{},
+		List:   &stubListTodos{},
+		Get:    &stubGetTodo{},
+		Update: &stubUpdateTodo{},
+		Delete: &stubDeleteTodo{},
+	})
 	r := SetupRouter(h)
 
 	tests := []struct {

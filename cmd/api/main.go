@@ -25,8 +25,13 @@ func main() {
 	defer func() { _ = client.Close() }()
 
 	repo := mysql.NewTodoRepository(client)
-	uc := usecase.NewTodoUsecase(repo)
-	h := handler.NewTodoHandler(uc)
+	h := handler.NewTodoHandler(handler.TodoUsecases{
+		Create: usecase.NewCreateTodo(repo),
+		List:   usecase.NewListTodos(repo),
+		Get:    usecase.NewGetTodo(repo),
+		Update: usecase.NewUpdateTodo(repo, repo),
+		Delete: usecase.NewDeleteTodo(repo),
+	})
 
 	r := router.SetupRouter(h)
 	if err := r.Run(":8080"); err != nil {
