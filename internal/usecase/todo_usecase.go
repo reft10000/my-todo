@@ -11,44 +11,6 @@ import (
 
 var ErrNoUpdateFields = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
 
-type TodoUsecase struct {
-	create *CreateTodo
-	list   *ListTodos
-	get    *GetTodo
-	update *UpdateTodo
-	delete *DeleteTodo
-}
-
-func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
-	return &TodoUsecase{
-		create: NewCreateTodo(repo),
-		list:   NewListTodos(repo),
-		get:    NewGetTodo(repo),
-		update: NewUpdateTodo(repo, repo),
-		delete: NewDeleteTodo(repo),
-	}
-}
-
-func (u *TodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
-	return u.create.Execute(ctx, title, description, dueDate)
-}
-
-func (u *TodoUsecase) List(ctx context.Context, input ListInput) (*domain.ListResult[domain.Todo], error) {
-	return u.list.Execute(ctx, input)
-}
-
-func (u *TodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
-	return u.get.Execute(ctx, id)
-}
-
-func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
-	return u.update.Execute(ctx, id, input)
-}
-
-func (u *TodoUsecase) Delete(ctx context.Context, id uuid.UUID) error {
-	return u.delete.Execute(ctx, id)
-}
-
 type CreateTodo struct {
 	creator domain.TodoCreator
 }

@@ -35,14 +35,6 @@ type ListResult[t Todo] struct {
 	HasNext bool
 }
 
-type TodoRepository interface {
-	Create(ctx context.Context, todo *Todo) error
-	List(ctx context.Context, params ListParams) (ListResult[Todo], error)
-	FindByID(ctx context.Context, id uuid.UUID) (*Todo, error)
-	Update(ctx context.Context, todo *Todo) error
-	Delete(ctx context.Context, id uuid.UUID) error
-}
-
 type TodoCreator interface {
 	Create(ctx context.Context, todo *Todo) error
 }
