@@ -90,7 +90,15 @@ func (r *TodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.To
 }
 
 func (r *TodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*domain.Todo) error) error {
-	t, err := r.client.Todo.Get(ctx, id)
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	// 途中で return したときに戻す。コミットした後の Rollback は何もしない
+	defer func() { _ = tx.Rollback() }()
+
+	// 読み込みから保存までの間に別の更新が割り込まないよう、行ロックを取る
+	t, err := tx.Todo.Query().Where(ent_todo.ID(id)).ForUpdate().Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return domain.ErrNotFound
@@ -101,7 +109,7 @@ func (r *TodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*doma
 	if err := fn(&todo); err != nil {
 		return err
 	}
-	update := r.client.Todo.
+	update := tx.Todo.
 		UpdateOneID(todo.ID).
 		SetTitle(todo.Title).
 		SetDescription(todo.Description).
@@ -116,6 +124,9 @@ func (r *TodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*doma
 			return domain.ErrNotFound
 		}
 		return fmt.Errorf("failed to update todo: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 	return nil
 }
