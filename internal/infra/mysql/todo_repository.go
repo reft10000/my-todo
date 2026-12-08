@@ -110,7 +110,7 @@ func (r *TodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*doma
 		return err
 	}
 	update := tx.Todo.
-		UpdateOneID(todo.ID).
+		UpdateOneID(id).
 		SetTitle(todo.Title).
 		SetDescription(todo.Description).
 		SetStatus(ent_todo.Status(todo.Status))
