@@ -3,6 +3,7 @@ package mysql_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -228,6 +229,51 @@ func TestTodoRepository_Update(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrNotFound)
 		assert.False(t, called)
 	})
+}
+
+func TestTodoRepository_Update_Concurrent(t *testing.T) {
+	client := SetupTestDB(t)
+	repo := mysql.NewTodoRepository(client)
+	ctx := context.Background()
+
+	todo, err := domain.NewTodo("買い物", "", nil)
+	require.NoError(t, err)
+	require.NoError(t, repo.Create(ctx, todo))
+
+	aInFn := make(chan struct{})
+	bInFn := make(chan struct{})
+	var errA, errB error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		errA = repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			close(aInFn)
+			// ロックがなければ、A が fn の中にいる間に B の fn が呼ばれる。
+			// ロックがあれば B は A のコミットまで待たされるので、一定時間で先へ進む
+			select {
+			case <-bInFn:
+			case <-time.After(500 * time.Millisecond):
+			}
+			return target.ChangeTitle("掃除")
+		})
+	}()
+	go func() {
+		defer wg.Done()
+		<-aInFn
+		errB = repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			close(bInFn)
+			return target.ChangeStatus(domain.StatusDone)
+		})
+	}()
+	wg.Wait()
+	require.NoError(t, errA)
+	require.NoError(t, errB)
+
+	got, err := repo.FindByID(ctx, todo.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "掃除", got.Title)
+	assert.Equal(t, domain.StatusDone, got.Status)
 }
 
 func TestTodoRepository_Delete(t *testing.T) {
