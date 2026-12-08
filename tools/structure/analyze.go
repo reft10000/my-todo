@@ -182,6 +182,11 @@ func (a *analyzer) usecaseFields(handler *types.Func) []*types.Var {
 		a.unknown(funcName(handler), "handler の定義が見つからない")
 		return nil
 	}
+	info := d.pkg.TypesInfo
+	var recv types.Object
+	if d.decl.Recv != nil && len(d.decl.Recv.List) > 0 && len(d.decl.Recv.List[0].Names) > 0 {
+		recv = info.Defs[d.decl.Recv.List[0].Names[0]]
+	}
 	var fields []*types.Var
 	ast.Inspect(d.decl.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -189,11 +194,27 @@ func (a *analyzer) usecaseFields(handler *types.Func) []*types.Var {
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "Execute" {
+		if !ok {
+			return true
+		}
+		if sel.Sel.Name != "Execute" {
+			// h.usecases.Get.Validate(...) のような、レシーバーから2段のフィールドを辿った先のメソッドは
+			// usecase の呼び出しとみなす。黙って落とすと、Execute 以外で usecase を呼んでも出力に現れないため
+			inner, ok := ast.Unparen(sel.X).(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			outer, ok := ast.Unparen(inner.X).(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if id, ok := ast.Unparen(outer.X).(*ast.Ident); ok && recv != nil && info.Uses[id] == recv {
+				a.unknown(funcName(handler), "usecase の Execute 以外のメソッド "+sel.Sel.Name+" の呼び出し")
+			}
 			return true
 		}
 		if inner, ok := ast.Unparen(sel.X).(*ast.SelectorExpr); ok {
-			if s := d.pkg.TypesInfo.Selections[inner]; s != nil && s.Kind() == types.FieldVal {
+			if s := info.Selections[inner]; s != nil && s.Kind() == types.FieldVal {
 				fields = append(fields, s.Obj().(*types.Var))
 				return true
 			}
@@ -254,7 +275,7 @@ func (a *analyzer) wirings(fields map[*types.Var]bool) map[*types.Var]wiring {
 	return res
 }
 
-// capabilities は usecase の構造体のうち interface 型のフィールドを能力とし、
+// capabilities は usecase の構造体のうち domain の interface 型のフィールドを能力とし、
 // その実装をコンストラクタに渡した引数の型から決める
 func (a *analyzer) capabilities(w wiring) []capability {
 	st, ok := w.usecase.Underlying().(*types.Struct)
@@ -266,7 +287,7 @@ func (a *analyzer) capabilities(w wiring) []capability {
 	var caps []capability
 	for i := 0; i < st.NumFields(); i++ {
 		iface, ok := st.Field(i).Type().(*types.Named)
-		if !ok || !types.IsInterface(iface) {
+		if !ok || !types.IsInterface(iface) || !a.isScopePkg(iface.Obj().Pkg()) || iface.Obj().Pkg().Name() != "domain" {
 			continue
 		}
 		c := capability{iface: iface}
