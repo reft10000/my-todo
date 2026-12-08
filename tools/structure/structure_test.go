@@ -113,6 +113,23 @@ func TestGenerate_Changes(t *testing.T) {
 			want:  "- router.SetupRouter: GET /metrics の handler がメソッドでない",
 		},
 		{
+			name: "usecase の Execute 以外の呼び出しは解析不能に出る",
+			edits: []edit{
+				{handlerFile, "type GetTodoUsecase interface {\n", "type GetTodoUsecase interface {\n	Validate(id string) error\n"},
+				{handlerFile, "	todo, err := h.usecases.Get.Execute(", "	_ = h.usecases.Get.Validate(c.Param(\"id\"))\n	todo, err := h.usecases.Get.Execute("},
+				{usecaseFile, "func (u *GetTodo) Execute(", "func (u *GetTodo) Validate(id string) error { return nil }\n\nfunc (u *GetTodo) Execute("},
+			},
+			want: "- handler.TodoHandler.Get: usecase の Execute 以外のメソッド Validate の呼び出し",
+		},
+		{
+			name: "domain の interface でないフィールドは能力に出ない",
+			edits: []edit{
+				{usecaseFile, "import (\n	\"context\"\n", "import (\n	\"context\"\n	\"io\"\n"},
+				{usecaseFile, "type GetTodo struct {\n	finder domain.TodoFinder\n}", "type GetTodo struct {\n	finder domain.TodoFinder\n	out    io.Writer\n}"},
+			},
+			want: "| GET /todos/:id | handler.TodoHandler.Get | usecase.GetTodo | domain.TodoFinder | todos: SELECT |",
+		},
+		{
 			name:  "別の文で付けた Limit は LIMITなし と出る",
 			edits: []edit{{repoFile, "	todos, err := query.Limit(limit).All(ctx)", "	query = query.Limit(limit)\n	todos, err := query.All(ctx)"}},
 			want:  "todos: COUNT, SELECT (LIMITなし)",
