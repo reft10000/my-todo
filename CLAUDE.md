@@ -18,9 +18,12 @@ make check             # gofmt・entの生成物・既存マイグレーショ�
 make fmt               # gofmt
 make ent-generate      # entのコード生成
 make atlas-diff        # schemaの差分からマイグレーションファイルを生成
+make structure         # コードから構造を抽出して docs/structure.md を生成
 ```
 
 変更後は `make fmt` と `make test` が通ることを確認する。
+
+エンドポイント・usecase・ポート・DB操作が変わったら `make structure` で `docs/structure.md` を生成し直し、差分が意図どおりかを確かめる。`docs/structure.md` は生成物なので手で編集しない。
 
 ## アーキテクチャ
 
@@ -36,6 +39,8 @@ internal/
   infra/
     mysql/          ポートの実装（ent ↔ domain の詰め替え）
     ent/            entの生成コード・schema・マイグレーション
+tools/
+  structure/        docs/structure.md の生成器（アプリのレイヤーには含めない）
 ```
 
 - 依存の向きは `adapter → usecase → domain ← infra`。domainは他のどのパッケージにも依存しない
