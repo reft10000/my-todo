@@ -11,20 +11,20 @@ import (
 
 var ErrNoUpdateFields = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "bad request"}
 
-type TodoUsecase struct {
-	repo domain.TodoRepository
+type CreateTodo struct {
+	creator domain.TodoCreator
 }
 
-func NewTodoUsecase(repo domain.TodoRepository) *TodoUsecase {
-	return &TodoUsecase{repo: repo}
+func NewCreateTodo(creator domain.TodoCreator) *CreateTodo {
+	return &CreateTodo{creator: creator}
 }
 
-func (u *TodoUsecase) Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
+func (u *CreateTodo) Execute(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error) {
 	todo, err := domain.NewTodo(title, description, dueDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create todo: %w", err)
 	}
-	if err := u.repo.Create(ctx, todo); err != nil {
+	if err := u.creator.Create(ctx, todo); err != nil {
 		return nil, fmt.Errorf("failed to save todo: %w", err)
 	}
 	return todo, nil
@@ -36,7 +36,15 @@ type ListInput struct {
 	Status *string
 }
 
-func (u *TodoUsecase) List(ctx context.Context, input ListInput) (*domain.ListResult[domain.Todo], error) {
+type ListTodos struct {
+	lister domain.TodoLister
+}
+
+func NewListTodos(lister domain.TodoLister) *ListTodos {
+	return &ListTodos{lister: lister}
+}
+
+func (u *ListTodos) Execute(ctx context.Context, input ListInput) (*domain.ListResult[domain.Todo], error) {
 	params := domain.ListParams{
 		Pagination: domain.PaginationParams{
 			Page:  input.Page,
@@ -50,17 +58,23 @@ func (u *TodoUsecase) List(ctx context.Context, input ListInput) (*domain.ListRe
 		}
 		params.Filter = &domain.FilterParams{Status: &status}
 	}
-
-	result, err := u.repo.List(ctx, params)
+	result, err := u.lister.List(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-
 	return &result, nil
 }
 
-func (u *TodoUsecase) Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
-	todo, err := u.repo.FindByID(ctx, id)
+type GetTodo struct {
+	finder domain.TodoFinder
+}
+
+func NewGetTodo(finder domain.TodoFinder) *GetTodo {
+	return &GetTodo{finder: finder}
+}
+
+func (u *GetTodo) Execute(ctx context.Context, id uuid.UUID) (*domain.Todo, error) {
+	todo, err := u.finder.FindByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get todo: %w", err)
 	}
@@ -75,16 +89,23 @@ type UpdateInput struct {
 	ClearDueDate bool
 }
 
-func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
+type UpdateTodo struct {
+	finder  domain.TodoFinder
+	updater domain.TodoUpdater
+}
+
+func NewUpdateTodo(finder domain.TodoFinder, updater domain.TodoUpdater) *UpdateTodo {
+	return &UpdateTodo{finder: finder, updater: updater}
+}
+
+func (u *UpdateTodo) Execute(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
 	if input.Title == nil && input.Description == nil && input.Status == nil && input.DueDate == nil && !input.ClearDueDate {
 		return nil, ErrNoUpdateFields
 	}
-
-	todo, err := u.repo.FindByID(ctx, id)
+	todo, err := u.finder.FindByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get todo: %w", err)
 	}
-
 	if input.Title != nil {
 		if err := todo.ChangeTitle(*input.Title); err != nil {
 			return nil, err
@@ -106,15 +127,22 @@ func (u *TodoUsecase) Update(ctx context.Context, id uuid.UUID, input UpdateInpu
 	if input.ClearDueDate {
 		todo.ChangeDueDate(nil)
 	}
-
-	if err := u.repo.Update(ctx, todo); err != nil {
+	if err := u.updater.Update(ctx, todo); err != nil {
 		return nil, fmt.Errorf("failed to update todo: %w", err)
 	}
 	return todo, nil
 }
 
-func (u *TodoUsecase) Delete(ctx context.Context, id uuid.UUID) error {
-	if err := u.repo.Delete(ctx, id); err != nil {
+type DeleteTodo struct {
+	deleter domain.TodoDeleter
+}
+
+func NewDeleteTodo(deleter domain.TodoDeleter) *DeleteTodo {
+	return &DeleteTodo{deleter: deleter}
+}
+
+func (u *DeleteTodo) Execute(ctx context.Context, id uuid.UUID) error {
+	if err := u.deleter.Delete(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete todo: %w", err)
 	}
 	return nil

@@ -28,20 +28,40 @@ var (
 	ErrInvalidDueDate = &domain.AppError{Kind: domain.ErrorKindInvalid, Message: "invalid due_date"}
 )
 
-type TodoUsecaseInterface interface {
-	Create(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error)
-	List(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error)
-	Get(ctx context.Context, id uuid.UUID) (*domain.Todo, error)
-	Update(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error)
-	Delete(ctx context.Context, id uuid.UUID) error
+type CreateTodoUsecase interface {
+	Execute(ctx context.Context, title, description string, dueDate *time.Time) (*domain.Todo, error)
+}
+
+type ListTodosUsecase interface {
+	Execute(ctx context.Context, input usecase.ListInput) (*domain.ListResult[domain.Todo], error)
+}
+
+type GetTodoUsecase interface {
+	Execute(ctx context.Context, id uuid.UUID) (*domain.Todo, error)
+}
+
+type UpdateTodoUsecase interface {
+	Execute(ctx context.Context, id uuid.UUID, input usecase.UpdateInput) (*domain.Todo, error)
+}
+
+type DeleteTodoUsecase interface {
+	Execute(ctx context.Context, id uuid.UUID) error
+}
+
+type TodoUsecases struct {
+	Create CreateTodoUsecase
+	List   ListTodosUsecase
+	Get    GetTodoUsecase
+	Update UpdateTodoUsecase
+	Delete DeleteTodoUsecase
 }
 
 type TodoHandler struct {
-	usecase TodoUsecaseInterface
+	usecases TodoUsecases
 }
 
-func NewTodoHandler(uc TodoUsecaseInterface) *TodoHandler {
-	return &TodoHandler{usecase: uc}
+func NewTodoHandler(usecases TodoUsecases) *TodoHandler {
+	return &TodoHandler{usecases: usecases}
 }
 
 type createTodoRequest struct {
@@ -96,7 +116,7 @@ func (h *TodoHandler) Create(c *gin.Context) {
 		c.Error(err)
 		return
 	}
-	todo, err := h.usecase.Create(c.Request.Context(), req.Title, req.Description, dueDate)
+	todo, err := h.usecases.Create.Execute(c.Request.Context(), req.Title, req.Description, dueDate)
 	if err != nil {
 		c.Error(err)
 		return
@@ -122,7 +142,7 @@ func (h *TodoHandler) List(c *gin.Context) {
 		input.Status = &status
 	}
 
-	result, err := h.usecase.List(c.Request.Context(), input)
+	result, err := h.usecases.List.Execute(c.Request.Context(), input)
 	if err != nil {
 		c.Error(err)
 		return
@@ -149,7 +169,7 @@ func (h *TodoHandler) Get(c *gin.Context) {
 		return
 	}
 
-	todo, err := h.usecase.Get(c.Request.Context(), id)
+	todo, err := h.usecases.Get.Execute(c.Request.Context(), id)
 	if err != nil {
 		c.Error(err)
 		return
@@ -177,7 +197,7 @@ func (h *TodoHandler) Update(c *gin.Context) {
 		return
 	}
 
-	todo, err := h.usecase.Update(c.Request.Context(), id, usecase.UpdateInput{
+	todo, err := h.usecases.Update.Execute(c.Request.Context(), id, usecase.UpdateInput{
 		Title:        req.Title,
 		Description:  req.Description,
 		Status:       req.Status,
@@ -199,7 +219,7 @@ func (h *TodoHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	if err := h.usecase.Delete(c.Request.Context(), id); err != nil {
+	if err := h.usecases.Delete.Execute(c.Request.Context(), id); err != nil {
 		c.Error(err)
 		return
 	}

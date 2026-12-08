@@ -10,7 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
-var _ domain.TodoRepository = (*TodoRepository)(nil)
+var (
+	_ domain.TodoCreator = (*TodoRepository)(nil)
+	_ domain.TodoLister  = (*TodoRepository)(nil)
+	_ domain.TodoFinder  = (*TodoRepository)(nil)
+	_ domain.TodoUpdater = (*TodoRepository)(nil)
+	_ domain.TodoDeleter = (*TodoRepository)(nil)
+)
 
 type TodoRepository struct {
 	client *ent.Client

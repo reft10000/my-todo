@@ -27,20 +27,23 @@ make atlas-diff        # schemaの差分からマイグレーションファイ�
 ```
 cmd/api/main.go     依存の組み立て（DI）のみ。ロジックを書かない
 internal/
-  domain/           エンティティ・値・Repository interface・ドメインエラー
-  usecase/          アプリケーションロジック（取得 → ドメイン操作 → 保存）
+  domain/           エンティティ・値・ポート（操作ごとの小さなinterface）・ドメインエラー
+  usecase/          操作ごとの構造体。必要なポートだけを受け取り、Execute で処理する
   adapter/
     handler/        HTTPリクエストの解釈・入力チェック・レスポンス整形
     middleware/     エラー → HTTPレスポンスへの変換
     router/         ルーティング定義
   infra/
-    mysql/          domain.TodoRepository の実装（ent ↔ domain の詰め替え）
+    mysql/          ポートの実装（ent ↔ domain の詰め替え）
     ent/            entの生成コード・schema・マイグレーション
 ```
 
 - 依存の向きは `adapter → usecase → domain ← infra`。domainは他のどのパッケージにも依存しない
 - usecase / domain から gin・ent をimportしない
 - entの型をinfraの外に出さず、repositoryで domain.Todo に詰め替える
+- ポートは操作単位で domain に定義する（`TodoFinder`、`TodoUpdater` など）。全操作をまとめた interface は作らない
+- usecase は操作ごとに分け、コンストラクタで必要なポートだけを受け取る。読み取りの usecase に書き込みのポートを渡さない
+  - どの usecase がどのポートを持つかで、副作用の範囲が型から分かるようにするため
 
 ## DBスキーマの変更手順
 
