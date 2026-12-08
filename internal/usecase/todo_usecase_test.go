@@ -18,7 +18,7 @@ type mockTodoRepository struct {
 	CreateFunc   func(ctx context.Context, todo *domain.Todo) error
 	ListFunc     func(ctx context.Context, params domain.ListParams) (domain.ListResult[domain.Todo], error)
 	FindByIDFunc func(ctx context.Context, id uuid.UUID) (*domain.Todo, error)
-	UpdateFunc   func(ctx context.Context, todo *domain.Todo) error
+	UpdateFunc   func(ctx context.Context, id uuid.UUID, fn func(*domain.Todo) error) error
 	DeleteFunc   func(ctx context.Context, id uuid.UUID) error
 }
 
@@ -26,8 +26,8 @@ func (m *mockTodoRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return m.DeleteFunc(ctx, id)
 }
 
-func (m *mockTodoRepository) Update(ctx context.Context, todo *domain.Todo) error {
-	return m.UpdateFunc(ctx, todo)
+func (m *mockTodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*domain.Todo) error) error {
+	return m.UpdateFunc(ctx, id, fn)
 }
 
 func (m *mockTodoRepository) Create(ctx context.Context, todo *domain.Todo) error {
@@ -341,20 +341,22 @@ func TestUpdateTodo(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			updateCalled := false
+			// repository と同じく、読み込み → fn → 保存の順に動かし、fn がエラーなら保存しない
 			repo := &mockTodoRepository{
-				FindByIDFunc: func(ctx context.Context, gotID uuid.UUID) (*domain.Todo, error) {
+				UpdateFunc: func(ctx context.Context, gotID uuid.UUID, fn func(*domain.Todo) error) error {
 					assert.Equal(t, id, gotID)
 					if tt.findErr != nil {
-						return nil, tt.findErr
+						return tt.findErr
 					}
-					return &domain.Todo{ID: id, Title: "買い物", Description: "メモ", Status: domain.StatusPending, DueDate: &current}, nil
-				},
-				UpdateFunc: func(ctx context.Context, todo *domain.Todo) error {
+					todo := &domain.Todo{ID: id, Title: "買い物", Description: "メモ", Status: domain.StatusPending, DueDate: &current}
+					if err := fn(todo); err != nil {
+						return err
+					}
 					updateCalled = true
 					return tt.updateErr
 				},
 			}
-			uc := usecase.NewUpdateTodo(repo, repo)
+			uc := usecase.NewUpdateTodo(repo)
 			todo, err := uc.Execute(context.Background(), id, tt.input)
 
 			assert.Equal(t, tt.wantUpdate, updateCalled)

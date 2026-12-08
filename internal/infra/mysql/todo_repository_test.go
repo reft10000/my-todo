@@ -2,6 +2,7 @@ package mysql_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -158,12 +159,19 @@ func TestTodoRepository_Update(t *testing.T) {
 	next := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 
 	t.Run("正常系", func(t *testing.T) {
-		require.NoError(t, todo.ChangeTitle("掃除"))
-		require.NoError(t, todo.ChangeDescription("床と窓"))
-		require.NoError(t, todo.ChangeStatus(domain.StatusDone))
-		todo.ChangeDueDate(&dueDate)
-
-		err := repo.Update(ctx, todo)
+		err := repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			if err := target.ChangeTitle("掃除"); err != nil {
+				return err
+			}
+			if err := target.ChangeDescription("床と窓"); err != nil {
+				return err
+			}
+			if err := target.ChangeStatus(domain.StatusDone); err != nil {
+				return err
+			}
+			target.ChangeDueDate(&dueDate)
+			return nil
+		})
 		require.NoError(t, err)
 
 		got, err := repo.FindByID(ctx, todo.ID)
@@ -175,8 +183,10 @@ func TestTodoRepository_Update(t *testing.T) {
 	})
 
 	t.Run("due_dateを変更", func(t *testing.T) {
-		todo.ChangeDueDate(&next)
-		require.NoError(t, repo.Update(ctx, todo))
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ChangeDueDate(&next)
+			return nil
+		}))
 
 		got, err := repo.FindByID(ctx, todo.ID)
 		require.NoError(t, err)
@@ -184,20 +194,39 @@ func TestTodoRepository_Update(t *testing.T) {
 	})
 
 	t.Run("due_dateを解除", func(t *testing.T) {
-		todo.ChangeDueDate(nil)
-		require.NoError(t, repo.Update(ctx, todo))
+		require.NoError(t, repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			target.ChangeDueDate(nil)
+			return nil
+		}))
 
 		got, err := repo.FindByID(ctx, todo.ID)
 		require.NoError(t, err)
 		assert.Nil(t, got.DueDate)
 	})
 
-	t.Run("not found", func(t *testing.T) {
-		notExist, err := domain.NewTodo("存在しない", "", nil)
-		require.NoError(t, err)
+	t.Run("fnがエラーなら保存しない", func(t *testing.T) {
+		errFn := errors.New("fn error")
+		err := repo.Update(ctx, todo.ID, func(target *domain.Todo) error {
+			if err := target.ChangeTitle("洗濯"); err != nil {
+				return err
+			}
+			return errFn
+		})
+		assert.ErrorIs(t, err, errFn)
 
-		err = repo.Update(ctx, notExist)
+		got, err := repo.FindByID(ctx, todo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "掃除", got.Title)
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		called := false
+		err := repo.Update(ctx, uuid.New(), func(*domain.Todo) error {
+			called = true
+			return nil
+		})
 		assert.ErrorIs(t, err, domain.ErrNotFound)
+		assert.False(t, called)
 	})
 }
 

@@ -90,47 +90,47 @@ type UpdateInput struct {
 }
 
 type UpdateTodo struct {
-	finder  domain.TodoFinder
 	updater domain.TodoUpdater
 }
 
-func NewUpdateTodo(finder domain.TodoFinder, updater domain.TodoUpdater) *UpdateTodo {
-	return &UpdateTodo{finder: finder, updater: updater}
+func NewUpdateTodo(updater domain.TodoUpdater) *UpdateTodo {
+	return &UpdateTodo{updater: updater}
 }
 
 func (u *UpdateTodo) Execute(ctx context.Context, id uuid.UUID, input UpdateInput) (*domain.Todo, error) {
 	if input.Title == nil && input.Description == nil && input.Status == nil && input.DueDate == nil && !input.ClearDueDate {
 		return nil, ErrNoUpdateFields
 	}
-	todo, err := u.finder.FindByID(ctx, id)
+	var updated *domain.Todo
+	err := u.updater.Update(ctx, id, func(todo *domain.Todo) error {
+		if input.Title != nil {
+			if err := todo.ChangeTitle(*input.Title); err != nil {
+				return err
+			}
+		}
+		if input.Description != nil {
+			if err := todo.ChangeDescription(*input.Description); err != nil {
+				return err
+			}
+		}
+		if input.Status != nil {
+			if err := todo.ChangeStatus(domain.Status(*input.Status)); err != nil {
+				return err
+			}
+		}
+		if input.DueDate != nil {
+			todo.ChangeDueDate(input.DueDate)
+		}
+		if input.ClearDueDate {
+			todo.ChangeDueDate(nil)
+		}
+		updated = todo
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get todo: %w", err)
-	}
-	if input.Title != nil {
-		if err := todo.ChangeTitle(*input.Title); err != nil {
-			return nil, err
-		}
-	}
-	if input.Description != nil {
-		if err := todo.ChangeDescription(*input.Description); err != nil {
-			return nil, err
-		}
-	}
-	if input.Status != nil {
-		if err := todo.ChangeStatus(domain.Status(*input.Status)); err != nil {
-			return nil, err
-		}
-	}
-	if input.DueDate != nil {
-		todo.ChangeDueDate(input.DueDate)
-	}
-	if input.ClearDueDate {
-		todo.ChangeDueDate(nil)
-	}
-	if err := u.updater.Update(ctx, todo); err != nil {
 		return nil, fmt.Errorf("failed to update todo: %w", err)
 	}
-	return todo, nil
+	return updated, nil
 }
 
 type DeleteTodo struct {

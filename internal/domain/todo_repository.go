@@ -48,7 +48,7 @@ type TodoFinder interface {
 }
 
 type TodoUpdater interface {
-	Update(ctx context.Context, todo *Todo) error
+	Update(ctx context.Context, id uuid.UUID, fn func(*Todo) error) error
 }
 
 type TodoDeleter interface {

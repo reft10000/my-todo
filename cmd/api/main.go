@@ -29,7 +29,7 @@ func main() {
 		Create: usecase.NewCreateTodo(repo),
 		List:   usecase.NewListTodos(repo),
 		Get:    usecase.NewGetTodo(repo),
-		Update: usecase.NewUpdateTodo(repo, repo),
+		Update: usecase.NewUpdateTodo(repo),
 		Delete: usecase.NewDeleteTodo(repo),
 	})
 

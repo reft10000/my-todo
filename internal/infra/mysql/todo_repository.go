@@ -89,7 +89,18 @@ func (r *TodoRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.To
 	return &todo, nil
 }
 
-func (r *TodoRepository) Update(ctx context.Context, todo *domain.Todo) error {
+func (r *TodoRepository) Update(ctx context.Context, id uuid.UUID, fn func(*domain.Todo) error) error {
+	t, err := r.client.Todo.Get(ctx, id)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return domain.ErrNotFound
+		}
+		return fmt.Errorf("failed to find todo: %w", err)
+	}
+	todo := toDomainTodo(t)
+	if err := fn(&todo); err != nil {
+		return err
+	}
 	update := r.client.Todo.
 		UpdateOneID(todo.ID).
 		SetTitle(todo.Title).
@@ -100,8 +111,7 @@ func (r *TodoRepository) Update(ctx context.Context, todo *domain.Todo) error {
 	} else {
 		update.ClearDueDate()
 	}
-	_, err := update.Save(ctx)
-	if err != nil {
+	if _, err := update.Save(ctx); err != nil {
 		if ent.IsNotFound(err) {
 			return domain.ErrNotFound
 		}
