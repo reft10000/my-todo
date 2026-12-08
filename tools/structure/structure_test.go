@@ -108,6 +108,16 @@ func TestGenerate_Changes(t *testing.T) {
 			want: "- usecase.GetTodo: domain.TodoFinder に渡す値が具体的な型でない",
 		},
 		{
+			name:  "handler がメソッドでないルートは解析不能に出る",
+			edits: []edit{{routerFile, "	router.DELETE(\"/todos/:id\", todoHandler.Delete)", "	router.DELETE(\"/todos/:id\", todoHandler.Delete)\n	router.GET(\"/metrics\", gin.Logger())"}},
+			want:  "- router.SetupRouter: GET /metrics の handler がメソッドでない",
+		},
+		{
+			name:  "別の文で付けた Limit は LIMITなし と出る",
+			edits: []edit{{repoFile, "	todos, err := query.Limit(limit).All(ctx)", "	query = query.Limit(limit)\n	todos, err := query.All(ctx)"}},
+			want:  "todos: COUNT, SELECT (LIMITなし)",
+		},
+		{
 			name:  "goroutine の起動が出る",
 			edits: []edit{{usecaseFile, "	return u.deleter.Delete(ctx, id)", "	go func() {}()\n	return u.deleter.Delete(ctx, id)"}},
 			want:  "## goroutine の起動\n\n- usecase.DeleteTodo.Execute\n",
@@ -119,6 +129,22 @@ func TestGenerate_Changes(t *testing.T) {
 				{usecaseFile, "	return u.deleter.Delete(ctx, id)", "	_, _ = http.Get(\"http://example.com\")\n	return u.deleter.Delete(ctx, id)"},
 			},
 			want: "- usecase.DeleteTodo.Execute: net/http.Get",
+		},
+		{
+			name: "os/exec の使用が外部I/Oに出る",
+			edits: []edit{
+				{usecaseFile, "import (\n	\"context\"\n", "import (\n	\"context\"\n	\"os/exec\"\n"},
+				{usecaseFile, "	return u.deleter.Delete(ctx, id)", "	_ = exec.Command(\"true\")\n	return u.deleter.Delete(ctx, id)"},
+			},
+			want: "- usecase.DeleteTodo.Execute: os/exec.Command",
+		},
+		{
+			name: "ファイル操作が外部I/Oに出る",
+			edits: []edit{
+				{usecaseFile, "import (\n	\"context\"\n", "import (\n	\"context\"\n	\"os\"\n"},
+				{usecaseFile, "	return u.deleter.Delete(ctx, id)", "	_, _ = os.ReadFile(\"todo.txt\")\n	return u.deleter.Delete(ctx, id)"},
+			},
+			want: "- usecase.DeleteTodo.Execute: os.ReadFile",
 		},
 		{
 			name: "reflect の使用が出る",
