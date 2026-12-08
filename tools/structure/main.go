@@ -1,5 +1,3 @@
-// structure は、規約に沿って書かれたコードから構造（エンドポイントごとの能力と DB 操作など）を抽出し、
-// Markdown で標準出力に書く。PR ではこの出力の差分を人が確認する
 package main
 
 import (

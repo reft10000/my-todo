@@ -115,7 +115,6 @@ func (a *analyzer) analyze() result {
 	return res
 }
 
-// routes は gin のルート登録（router.GET("/todos", h.List) など）を拾う
 func (a *analyzer) routes() []route {
 	var routes []route
 	a.eachFunc(func(d funcDecl) {
@@ -175,7 +174,6 @@ func (a *analyzer) routes() []route {
 	return routes
 }
 
-// usecaseFields は handler の中の h.usecases.<フィールド>.Execute(...) を拾い、そのフィールドを返す
 func (a *analyzer) usecaseFields(handler *types.Func) []*types.Var {
 	d, ok := a.decls[handler]
 	if !ok {
@@ -225,8 +223,6 @@ func (a *analyzer) usecaseFields(handler *types.Func) []*types.Var {
 	return fields
 }
 
-// wirings は main.go などの構造体リテラル（handler.TodoUsecases{Create: usecase.NewCreateTodo(repo)}）から、
-// handler が使うフィールドに入る usecase のコンストラクタを拾う
 func (a *analyzer) wirings(fields map[*types.Var]bool) map[*types.Var]wiring {
 	res := map[*types.Var]wiring{}
 	a.eachFunc(func(d funcDecl) {
@@ -275,8 +271,6 @@ func (a *analyzer) wirings(fields map[*types.Var]bool) map[*types.Var]wiring {
 	return res
 }
 
-// capabilities は usecase の構造体のうち domain の interface 型のフィールドを能力とし、
-// その実装をコンストラクタに渡した引数の型から決める
 func (a *analyzer) capabilities(w wiring) []capability {
 	st, ok := w.usecase.Underlying().(*types.Struct)
 	if !ok {

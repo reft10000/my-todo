@@ -43,8 +43,6 @@ func (a *analyzer) dbOps(f *types.Func) []op {
 	return st.ops
 }
 
-// collectOps は関数の中の ent の呼び出しをソースの順に分類する。
-// アプリの中の関数を静的に呼んでいれば、その中も辿る
 func (a *analyzer) collectOps(f *types.Func, st *opState) {
 	if st.visited[f] {
 		return
@@ -190,7 +188,6 @@ func splitEntType(name string) (entity, kind string) {
 	return name, ""
 }
 
-// chainMethods は todo.Query().Where(...).Limit(n).All(ctx) のような呼び出しの連なりから、メソッド名を集める
 func chainMethods(call *ast.CallExpr) map[string]bool {
 	names := map[string]bool{}
 	x := ast.Expr(call)
@@ -217,7 +214,6 @@ func isSetter(m string) bool {
 	return false
 }
 
-// table は ent の生成コードの <entity>.Table 定数からテーブル名を取る
 func (a *analyzer) table(entity, where string) string {
 	if p, ok := a.pkgs[a.entRoot+"/"+strings.ToLower(entity)]; ok {
 		if c, ok := p.Types.Scope().Lookup("Table").(*types.Const); ok && c.Val().Kind() == constant.String {
@@ -250,7 +246,6 @@ func isConversionOrBuiltin(info *types.Info, call *ast.CallExpr) bool {
 	return ok && (tv.IsType() || tv.IsBuiltin())
 }
 
-// isParamCall は、引数で受け取った関数（更新の fn などのコールバック）の呼び出しかを判定する
 func isParamCall(info *types.Info, call *ast.CallExpr, sig *types.Signature) bool {
 	id, ok := ast.Unparen(call.Fun).(*ast.Ident)
 	if !ok {

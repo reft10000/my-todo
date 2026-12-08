@@ -11,7 +11,6 @@ var (
 	osFileFuncs     = set("Open", "OpenFile", "Create", "ReadFile", "WriteFile", "Remove", "RemoveAll", "Mkdir", "MkdirAll", "Rename")
 )
 
-// startup は main から静的に辿れる DB 操作（接続・DDL など）を拾う
 func (a *analyzer) startup() []string {
 	var lines []string
 	for _, d := range a.decls {
@@ -24,7 +23,6 @@ func (a *analyzer) startup() []string {
 	return lines
 }
 
-// misc は goroutine の起動・DB 以外の外部I/O・reflect の使用を拾う
 func (a *analyzer) misc() (goroutines, externalIO, reflects []string) {
 	gos, ios := map[string]bool{}, map[string]bool{}
 	a.eachFunc(func(d funcDecl) {

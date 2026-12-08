@@ -40,7 +40,6 @@ type edit struct {
 	file, old, new string
 }
 
-// 元のコードを1か所ずつ変え、その変更が出力に現れることを確かめる
 func TestGenerate_Changes(t *testing.T) {
 	const (
 		repoFile    = "internal/infra/mysql/todo_repository.go"
